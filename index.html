@@ -129,7 +129,7 @@ h3{margin:22px 0 8px;font-size:15px;font-weight:600}
     <button class="btn" id="lgBtn">登入</button>
     <button class="btn ghost" id="lgReg">註冊新帳號</button>
     <div class="msg" id="lgMsg"></div>
-    <div class="switch">資料只會存在這台裝置的瀏覽器中</div>
+    <div class="switch" id="lgNote">資料只會存在這台裝置的瀏覽器中</div>
   </div>
 </div>
 
@@ -236,7 +236,7 @@ h3{margin:22px 0 8px;font-size:15px;font-weight:600}
           <div class="note" id="qrNote" style="margin-top:10px"></div>
           <h3>怎麼分享給同學</h3>
           <div class="note">
-            1. 把 <b>gojuon.html</b> 放到任何網頁空間（GitHub Pages、Netlify、公司內網…）。<br>
+            1. 把 <b>index.html</b> 放到任何網頁空間（GitHub Pages、Netlify、公司內網…）。<br>
             2. 回到這裡把網址貼進上面欄位，QR 會即時更新。<br>
             3. 對方用手機相機掃碼就能直接開始練習。<br>
             4. 也可以選「分享學習成果」，把你的練習次數與平均分做成 QR。
@@ -575,11 +575,30 @@ var TOTAL_CHARS = ALL.length * 2; // 平假名 + 片假名
 var DB_KEY='gojuon_users_v1';
 function loadDB(){ try{ return JSON.parse(localStorage.getItem(DB_KEY)||'{}'); }catch(e){ return {}; } }
 function saveDB(db){ localStorage.setItem(DB_KEY, JSON.stringify(db)); }
-var CUR=null;  // username
-var DATA=null; // user record
+var CUR=null;      // username
+var CUR_PASS=null; // 已雜湊的密碼（後端模式驗證用）
+var DATA=null;     // user record
+
+// 後端模式：由 python app.py 提供 API 時為 true，資料存 gojuon.db；
+// 直接開檔或 GitHub Pages 時為 false，退回瀏覽器 localStorage。
+var BACKEND=false;
+function detectBackend(cb){
+  if(location.protocol==='file:'){ BACKEND=false; if(cb)cb(); return; }
+  fetch('api/ping',{cache:'no-store'})
+    .then(function(r){ return r.ok? r.json() : null; })
+    .then(function(j){ BACKEND=!!(j&&j.ok); if(cb)cb(); })
+    .catch(function(){ BACKEND=false; if(cb)cb(); });
+}
 
 function blankRecord(){ return {pass:'', created:Date.now(), total:0, romaTry:0, romaOk:0, scores:[], days:{}, chars:{}}; }
-function persist(){ var db=loadDB(); db[CUR]=DATA; saveDB(db); }
+function persist(){
+  if(BACKEND){
+    fetch('api/save',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({user:CUR, pass:CUR_PASS, record:DATA})}).catch(function(){});
+  } else {
+    var db=loadDB(); db[CUR]=DATA; saveDB(db);
+  }
+}
 
 /* =====================================================================
    Login
@@ -590,21 +609,48 @@ function msg(el, text, cls){ el.textContent=text; el.className='msg'+(cls?' '+cl
 $('lgBtn').onclick = function(){
   var u=$('lgUser').value.trim(), p=$('lgPass').value;
   if(!u||!p){ msg($('lgMsg'),'請輸入帳號與密碼','err'); return; }
-  var db=loadDB();
-  if(!db[u]){ msg($('lgMsg'),'查無此帳號，請先註冊','err'); return; }
-  if(db[u].pass !== sha256(u+':'+p)){ msg($('lgMsg'),'密碼錯誤','err'); return; }
-  enter(u, db[u]);
+  var h=sha256(u+':'+p);
+  if(BACKEND){
+    msg($('lgMsg'),'登入中…');
+    fetch('api/login',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({user:u, pass:h})})
+      .then(function(r){ return r.json(); })
+      .then(function(res){
+        if(!res.ok){ msg($('lgMsg'),res.error||'登入失敗','err'); return; }
+        CUR_PASS=h; enter(u, res.record);
+      })
+      .catch(function(){ msg($('lgMsg'),'連不到伺服器，請確認 app.py 有在執行','err'); });
+  } else {
+    var db=loadDB();
+    if(!db[u]){ msg($('lgMsg'),'查無此帳號，請先註冊','err'); return; }
+    if(db[u].pass !== h){ msg($('lgMsg'),'密碼錯誤','err'); return; }
+    CUR_PASS=h; enter(u, db[u]);
+  }
 };
 $('lgReg').onclick = function(){
   var u=$('lgUser').value.trim(), p=$('lgPass').value;
   if(u.length<2){ msg($('lgMsg'),'帳號至少 2 個字','err'); return; }
   if(p.length<4){ msg($('lgMsg'),'密碼至少 4 個字','err'); return; }
-  var db=loadDB();
-  if(db[u]){ msg($('lgMsg'),'此帳號已存在，請直接登入','err'); return; }
-  var rec=blankRecord(); rec.pass=sha256(u+':'+p);
-  db[u]=rec; saveDB(db);
-  msg($('lgMsg'),'註冊成功！','ok');
-  enter(u, rec);
+  var h=sha256(u+':'+p);
+  if(BACKEND){
+    msg($('lgMsg'),'註冊中…');
+    fetch('api/register',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({user:u, pass:h})})
+      .then(function(r){ return r.json(); })
+      .then(function(res){
+        if(!res.ok){ msg($('lgMsg'),res.error||'註冊失敗','err'); return; }
+        msg($('lgMsg'),'註冊成功！','ok');
+        CUR_PASS=h; enter(u, res.record);
+      })
+      .catch(function(){ msg($('lgMsg'),'連不到伺服器，請確認 app.py 有在執行','err'); });
+  } else {
+    var db=loadDB();
+    if(db[u]){ msg($('lgMsg'),'此帳號已存在，請直接登入','err'); return; }
+    var rec=blankRecord(); rec.pass=h;
+    db[u]=rec; saveDB(db);
+    msg($('lgMsg'),'註冊成功！','ok');
+    CUR_PASS=h; enter(u, rec);
+  }
 };
 $('lgPass').addEventListener('keydown', function(e){ if(e.key==='Enter') $('lgBtn').click(); });
 
@@ -629,6 +675,9 @@ $('btnLogout').onclick = function(){
   $('lgPass').value=''; msg($('lgMsg'),'');
 };
 (function(){ var l=localStorage.getItem('gojuon_last'); if(l){ $('lgUser').value=l; } })();
+detectBackend(function(){
+  if(BACKEND){ $('lgNote').textContent='資料存在伺服器的 gojuon.db（同一 Wi-Fi 的裝置都連得到）'; }
+});
 
 /* =====================================================================
    Tabs

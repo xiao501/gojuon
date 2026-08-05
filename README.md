@@ -1,9 +1,11 @@
 # 五十音手寫練習 (Gojuon Handwriting Practice)
 
-一個**單檔、純前端、離線可用**的日文五十音（平假名／片假名）練習系統。用瀏覽器打開 `gojuon.html` 就能使用，不需安裝任何東西、不需伺服器。
+一個日文五十音（平假名／片假名）手寫練習系統。可以兩種方式使用：
 
-👉 **線上試玩**：<https://YOUR_NAME.github.io/gojuon/gojuon.html>
-（部署 GitHub Pages 後，把 `YOUR_NAME` 換成你的 GitHub 帳號）
+- **純前端**：用瀏覽器直接打開 `index.html`，資料存在瀏覽器（適合放 GitHub Pages 分享）。
+- **本機伺服器**：執行 `python app.py`，手機連同一 Wi-Fi 即可練習，資料存在 SQLite `gojuon.db`。
+
+👉 **線上試玩（GitHub Pages）**：<https://xiao501.github.io/gojuon/>
 
 ## ✨ 功能
 
@@ -17,7 +19,7 @@
 
 ## 📦 使用方式
 
-**本機使用**：直接用瀏覽器打開 `gojuon.html` 即可。
+**本機使用**：直接用瀏覽器打開 `index.html` 即可。
 
 **分享給別人**：把檔案放到任何網頁空間（GitHub Pages、Netlify…），把網址給對方，或用 App 內的「分享 QR」讓對方掃碼。
 
