@@ -1,0 +1,9 @@
+# 作業系統／編輯器產生的檔案
+Thumbs.db
+desktop.ini
+.DS_Store
+.vscode/
+.idea/
+
+# 使用者匯出的個人練習紀錄（含個人資料，不進版控）
+gojuon-*.json
