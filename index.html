@@ -68,6 +68,19 @@ nav button.on{background:var(--accent);border-color:var(--accent);color:#0d1020;
 .cell .heat{position:absolute;left:0;bottom:0;height:3px;background:linear-gradient(90deg,var(--accent),var(--good))}
 @media(max-width:520px){.cell .k{font-size:24px}.cell .r{font-size:10px}.grid{gap:6px}}
 
+/* ---------- learn（字源） ---------- */
+.learngrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.lcard{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;display:flex;flex-direction:column;align-items:center;text-align:center}
+.lcard .lk{font-size:38px;line-height:1.1}
+.lcard .lr{font-size:12px;color:var(--dim);letter-spacing:1px;margin-top:2px}
+.lcard .larrow{color:var(--dim);font-size:14px;margin:8px 0 4px}
+.lcard .lsrc{font-size:30px;line-height:1;background:linear-gradient(90deg,var(--accent),var(--accent2));-webkit-background-clip:text;background-clip:text;color:transparent;font-weight:700}
+.lcard .lboth{display:flex;gap:14px;justify-content:center}
+.lcard .lboth > div{display:flex;flex-direction:column;align-items:center}
+.lcard .ltag{font-size:10px;color:var(--dim);margin-top:2px}
+.lcard .ldesc{font-size:11px;color:var(--dim);line-height:1.6;margin-top:8px}
+@media(max-width:520px){.lcard .lk{font-size:30px}.lcard .lsrc{font-size:24px}}
+
 /* ---------- modal / writer ---------- */
 .mask{position:fixed;inset:0;background:rgba(6,8,14,.82);z-index:50;display:flex;align-items:center;justify-content:center;padding:12px;overflow:auto}
 .modal{background:var(--bg2);border:1px solid var(--line);border-radius:18px;padding:18px;width:100%;max-width:820px;position:relative}
@@ -145,6 +158,7 @@ h3{margin:22px 0 8px;font-size:15px;font-weight:600}
 
   <nav>
     <button data-tab="table" class="on">五十音表</button>
+    <button data-tab="learn">學習</button>
     <button data-tab="quiz">練習模式</button>
     <button data-tab="stats">統計</button>
     <button data-tab="share">分享 QR</button>
@@ -166,6 +180,23 @@ h3{margin:22px 0 8px;font-size:15px;font-weight:600}
       <div class="note" style="margin-top:12px">
         底部藍條表示該字的練習次數；右上角數字為已寫次數。
       </div>
+    </section>
+
+    <!-- ---- LEARN（假名字源） ---- -->
+    <section id="tab-learn" class="hide">
+      <div class="toolbar">
+        <div class="seg" id="segLearnKana">
+          <button data-k="hira" class="on">平假名</button>
+          <button data-k="kata">片假名</button>
+          <button data-k="both">並列</button>
+        </div>
+        <span class="note">每個假名都由一個漢字（萬葉假名）演變而來</span>
+      </div>
+      <div class="note" style="margin:4px 0 12px;line-height:1.8">
+        <b>平假名</b>是把漢字寫成草書、再進一步簡化而成，字形較圓潤流暢；
+        <b>片假名</b>則取自漢字的某個偏旁部首，字形較方正。下面列出每個假名的來源漢字與簡短演變說明。
+      </div>
+      <div class="learngrid" id="learnGrid"></div>
     </section>
 
     <!-- ---- QUIZ ---- -->
@@ -686,13 +717,112 @@ document.querySelectorAll('nav button').forEach(function(b){
   b.onclick = function(){
     document.querySelectorAll('nav button').forEach(function(x){x.classList.remove('on');});
     b.classList.add('on');
-    ['table','quiz','stats','share'].forEach(function(t){
+    ['table','learn','quiz','stats','share'].forEach(function(t){
       $('tab-'+t).classList.toggle('hide', t!==b.dataset.tab);
     });
+    if(b.dataset.tab==='learn') renderLearn();
     if(b.dataset.tab==='stats') renderStats();
     if(b.dataset.tab==='share') updateQR();
   };
 });
+
+/* =====================================================================
+   Learn（假名字源：由哪個漢字演變而來）
+   資料格式：平假名 → [平假名字源漢字, 片假名字源漢字, 簡短演變說明]
+   來源漢字採用經考證的萬葉假名字源。
+   ===================================================================== */
+var ORIGIN = {
+  'あ':['安','阿','平假名取「安」草書；片假名取「阿」的左偏旁「阝」'],
+  'い':['以','伊','平假名為「以」草書；片假名取「伊」的左偏旁「亻」'],
+  'う':['宇','宇','平、片假名皆源自「宇」，取其上半（宀）簡化'],
+  'え':['衣','江','平假名為「衣」草書；片假名取「江」的右旁「工」'],
+  'お':['於','於','平、片假名皆源自「於」，草書與偏旁簡化'],
+  'か':['加','加','平、片假名皆源自「加」，平為草書、片取左旁「力」'],
+  'き':['幾','幾','平、片假名皆源自「幾」，取其上部簡化'],
+  'く':['久','久','平、片假名皆源自「久」，取其起筆一角'],
+  'け':['計','介','平假名為「計」草書；片假名取「介」上部'],
+  'こ':['己','己','平、片假名皆源自「己」，取其上兩筆'],
+  'さ':['左','散','平假名為「左」草書；片假名取「散」的左上部'],
+  'し':['之','之','平、片假名皆源自「之」，取其末筆一豎'],
+  'す':['寸','須','平假名為「寸」草書；片假名取「須」右旁「頁」上部'],
+  'せ':['世','世','平、片假名皆源自「世」，草書與部分簡化'],
+  'そ':['曽','曽','平、片假名皆源自「曽」，取其上部'],
+  'た':['太','多','平假名為「太」草書；片假名取「多」上半'],
+  'ち':['知','千','平假名為「知」草書；片假名取「千」全形'],
+  'つ':['川','川','平、片假名皆源自「川」，取其彎筆'],
+  'て':['天','天','平、片假名皆源自「天」，取其上部橫筆'],
+  'と':['止','止','平、片假名皆源自「止」，取其右下部'],
+  'な':['奈','奈','平假名為「奈」草書；片假名取「奈」上部「大」'],
+  'に':['仁','二','平假名為「仁」草書；片假名取「二」全形'],
+  'ぬ':['奴','奴','平、片假名皆源自「奴」，平為草書、片取右旁「又」'],
+  'ね':['祢','祢','平、片假名皆源自「祢」，取其左旁'],
+  'の':['乃','乃','平、片假名皆源自「乃」，取其一撇彎筆'],
+  'は':['波','八','平假名為「波」草書；片假名取「八」全形'],
+  'ひ':['比','比','平、片假名皆源自「比」，取其右半'],
+  'ふ':['不','不','平、片假名皆源自「不」，草書與上部簡化'],
+  'へ':['部','部','平、片假名皆源自「部」，取右旁「阝」的一角'],
+  'ほ':['保','保','平假名為「保」草書；片假名取「保」右下部'],
+  'ま':['末','万','平假名為「末」草書；片假名取「万」上部'],
+  'み':['美','三','平假名為「美」草書；片假名取「三」全形'],
+  'む':['武','牟','平假名為「武」草書；片假名取「牟」上部'],
+  'め':['女','女','平、片假名皆源自「女」，取其交叉筆'],
+  'も':['毛','毛','平、片假名皆源自「毛」，取其主要筆畫'],
+  'や':['也','也','平、片假名皆源自「也」，草書與部分簡化'],
+  'ゆ':['由','由','平、片假名皆源自「由」，取其框內一豎'],
+  'よ':['与','与','平、片假名皆源自「与」，取其部分筆畫'],
+  'ら':['良','良','平假名為「良」草書；片假名取「良」上部'],
+  'り':['利','利','平、片假名皆源自「利」，取右旁「刂」'],
+  'る':['留','流','平假名為「留」草書；片假名取「流」右下部'],
+  'れ':['礼','礼','平、片假名皆源自「礼」，取右旁「乚」'],
+  'ろ':['呂','呂','平、片假名皆源自「呂」，取其上「口」簡化'],
+  'わ':['和','和','平、片假名皆源自「和」，取左旁「禾」的一角'],
+  'を':['遠','乎','平假名為「遠」草書；片假名取「乎」上部'],
+  'ん':['无','尓','平假名為「无」草書；片假名取「尓」下部']
+};
+var learnMode='hira';
+document.querySelectorAll('#segLearnKana button').forEach(function(b){
+  b.onclick=function(){
+    document.querySelectorAll('#segLearnKana button').forEach(function(x){x.classList.remove('on');});
+    b.classList.add('on'); learnMode=b.dataset.k; renderLearn();
+  };
+});
+function renderLearn(){
+  var g=$('learnGrid'); if(!g) return;
+  g.innerHTML='';
+  ROWS.forEach(function(row){
+    row.items.forEach(function(it){
+      if(!it) return;
+      var hira=it[0], kata=it[1], roma=it[2];
+      var o=ORIGIN[hira]; if(!o) return;
+      var srcH=o[0], srcK=o[1], desc=o[2];
+      var d=document.createElement('div');
+      d.className='lcard';
+      var html='';
+      if(learnMode==='both'){
+        // 並列顯示平假名與片假名，各自標出來源漢字
+        html+='<div class="lboth">'+
+                '<div><div class="lk">'+hira+'</div><div class="larrow">↑</div>'+
+                  '<div class="lsrc">'+srcH+'</div><div class="ltag">平假名字源</div></div>'+
+                '<div><div class="lk">'+kata+'</div><div class="larrow">↑</div>'+
+                  '<div class="lsrc">'+srcK+'</div><div class="ltag">片假名字源</div></div>'+
+              '</div>'+
+              '<div class="lr">'+roma+'</div>';
+      } else {
+        var ch = learnMode==='hira'? hira : kata;
+        var src = learnMode==='hira'? srcH : srcK;
+        var tag = learnMode==='hira'? '平假名字源' : '片假名字源';
+        html+='<div class="lk">'+ch+'</div>'+
+              '<div class="lr">'+roma+'</div>'+
+              '<div class="larrow">源自</div>'+
+              '<div class="lsrc">'+src+'</div>'+
+              '<div class="ltag">'+tag+'</div>';
+      }
+      html+='<div class="ldesc">'+desc+'</div>';
+      d.innerHTML=html;
+      g.appendChild(d);
+    });
+  });
+}
 
 /* =====================================================================
    Speech
