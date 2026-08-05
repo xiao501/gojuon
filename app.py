@@ -97,67 +97,51 @@ def ping():
     return jsonify({"ok": True})
 
 
-@app.route("/api/register", methods=["POST"])
-def register():
+@app.route("/api/enter", methods=["POST"])
+def enter():
+    """免密碼：用暱稱進入。沒有這個暱稱就自動建立一份新紀錄。"""
     d = request.get_json(force=True, silent=True) or {}
     u = (d.get("user") or "").strip()
-    p = d.get("pass") or ""
-    if len(u) < 2 or not p:
-        return jsonify({"ok": False, "error": "帳號至少 2 個字，且需有密碼"})
+    if not u:
+        return jsonify({"ok": False, "error": "請輸入暱稱"})
     conn = get_db()
-    if conn.execute("SELECT 1 FROM users WHERE username=?", (u,)).fetchone():
-        conn.close()
-        return jsonify({"ok": False, "error": "此帳號已存在，請直接登入"})
-    rec = blank_record(p)
-    conn.execute(
-        "INSERT INTO users (username, pass, record, updated_at) VALUES (?, ?, ?, ?)",
-        (u, p, json.dumps(rec, ensure_ascii=False), now()),
-    )
-    conn.commit()
+    row = conn.execute("SELECT record FROM users WHERE username=?", (u,)).fetchone()
+    if row:
+        rec = json.loads(row["record"])
+    else:
+        rec = blank_record("")
+        conn.execute(
+            "INSERT INTO users (username, pass, record, updated_at) VALUES (?, ?, ?, ?)",
+            (u, "", json.dumps(rec, ensure_ascii=False), now()),
+        )
+        conn.commit()
     conn.close()
     return jsonify({"ok": True, "record": rec})
 
 
-@app.route("/api/login", methods=["POST"])
-def login():
-    d = request.get_json(force=True, silent=True) or {}
-    u = (d.get("user") or "").strip()
-    p = d.get("pass") or ""
-    conn = get_db()
-    row = conn.execute(
-        "SELECT pass, record FROM users WHERE username=?", (u,)
-    ).fetchone()
-    conn.close()
-    if not row:
-        return jsonify({"ok": False, "error": "查無此帳號，請先註冊"})
-    if row["pass"] != p:
-        return jsonify({"ok": False, "error": "密碼錯誤"})
-    return jsonify({"ok": True, "record": json.loads(row["record"])})
-
-
 @app.route("/api/save", methods=["POST"])
 def save():
-    """前端 persist()：驗證密碼後，整包覆蓋該使用者的紀錄。"""
+    """前端 persist()：整包覆蓋（或建立）該暱稱的紀錄。免密碼，家用區網情境。"""
     d = request.get_json(force=True, silent=True) or {}
     u = (d.get("user") or "").strip()
-    p = d.get("pass") or ""
     rec = d.get("record")
-    if not isinstance(rec, dict):
+    if not u or not isinstance(rec, dict):
         return jsonify({"ok": False, "error": "資料格式錯誤"})
-    conn = get_db()
-    row = conn.execute("SELECT pass FROM users WHERE username=?", (u,)).fetchone()
-    if not row or row["pass"] != p:
-        conn.close()
-        return jsonify({"ok": False, "error": "驗證失敗"})
     # 分數只保留最近 500 筆，避免無限成長
     if isinstance(rec.get("scores"), list):
         rec["scores"] = rec["scores"][-500:]
-    # 密碼不由這支 API 變更，維持資料庫既有的雜湊
-    rec["pass"] = row["pass"]
-    conn.execute(
-        "UPDATE users SET record=?, updated_at=? WHERE username=?",
-        (json.dumps(rec, ensure_ascii=False), now(), u),
-    )
+    conn = get_db()
+    exists = conn.execute("SELECT 1 FROM users WHERE username=?", (u,)).fetchone()
+    if exists:
+        conn.execute(
+            "UPDATE users SET record=?, updated_at=? WHERE username=?",
+            (json.dumps(rec, ensure_ascii=False), now(), u),
+        )
+    else:
+        conn.execute(
+            "INSERT INTO users (username, pass, record, updated_at) VALUES (?, ?, ?, ?)",
+            (u, "", json.dumps(rec, ensure_ascii=False), now()),
+        )
     conn.commit()
     conn.close()
     return jsonify({"ok": True})
