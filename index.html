@@ -4,6 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>五十音手寫練習</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0f1117">
+<link rel="apple-touch-icon" href="icon.svg">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="五十音">
 <style>
 :root{
   --bg:#0f1117; --bg2:#171a24; --card:#1c2030; --line:#2c3348;
@@ -72,6 +77,9 @@ nav button.on{background:var(--accent);border-color:var(--accent);color:#0d1020;
 .cell .k{font-size:30px;line-height:1}
 .cell .r{font-size:11px;color:var(--dim);margin-top:4px;letter-spacing:1px}
 .cell .n{position:absolute;top:5px;right:7px;font-size:10px;color:var(--dim)}
+.cell .chk{position:absolute;top:5px;left:7px;font-size:11px;color:var(--good);font-weight:700}
+.cell.practiced{border-color:rgba(61,220,151,.45)}
+.cell.familiar{border-color:var(--good);box-shadow:0 0 0 1px var(--good) inset}
 .cell .heat{position:absolute;left:0;bottom:0;height:3px;background:linear-gradient(90deg,var(--accent),var(--good))}
 @media(max-width:520px){.cell .k{font-size:24px}.cell .r{font-size:10px}.grid{gap:6px}}
 
@@ -132,6 +140,11 @@ table.hist th{color:var(--dim);font-weight:500;font-size:12px}
 .note{font-size:12px;color:var(--dim);line-height:1.8}
 h3{margin:22px 0 8px;font-size:15px;font-weight:600}
 .rowbtns{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+/* 測驗紀錄摺疊卡 */
+.qrec{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px}
+.qrec summary{cursor:pointer;font-size:13px;color:var(--fg);list-style:none}
+.qrec summary::-webkit-details-marker{display:none}
+.qrec .qtime{color:var(--dim);font-size:12px;float:right}
 </style>
 </head>
 <body>
@@ -166,6 +179,7 @@ h3{margin:22px 0 8px;font-size:15px;font-weight:600}
     <button data-tab="learn">學習</button>
     <button data-tab="quiz">練習模式</button>
     <button data-tab="stats">統計</button>
+    <button data-tab="record">紀錄</button>
     <button data-tab="share">分享 QR</button>
   </nav>
 
@@ -290,16 +304,14 @@ h3{margin:22px 0 8px;font-size:15px;font-weight:600}
     <section id="tab-stats" class="hide">
       <div class="cards">
         <div class="stat"><div class="v" id="stTotal">0</div><div class="l">總手寫次數</div></div>
-        <div class="stat"><div class="v" id="stAvg">—</div><div class="l">平均分數</div></div>
-        <div class="stat"><div class="v" id="stPass">—</div><div class="l">合格率（≥70）</div></div>
         <div class="stat"><div class="v" id="stCovered">0 / 92</div><div class="l">已練過的字</div></div>
+        <div class="stat"><div class="v" id="stFam">0</div><div class="l">練熟的字（≥5次）</div></div>
+        <div class="stat"><div class="v" id="stQuiz">0</div><div class="l">測驗次數</div></div>
         <div class="stat"><div class="v" id="stRoma">—</div><div class="l">羅馬拼音正確率</div></div>
         <div class="stat"><div class="v" id="stDays">0</div><div class="l">練習天數</div></div>
       </div>
-      <h3>最近 30 次分數</h3>
-      <div class="spark" id="spark"></div>
-      <h3>最需要加強（分數最低的 10 個字）</h3>
-      <div class="tscroll"><table class="hist"><thead><tr><th>假名</th><th>羅馬拼音</th><th>次數</th><th>平均分</th><th>最佳</th></tr></thead><tbody id="weakBody"></tbody></table></div>
+      <h3>練最少的字（前 10 個）</h3>
+      <div class="tscroll"><table class="hist"><thead><tr><th>假名</th><th>羅馬拼音</th><th>練習次數</th></tr></thead><tbody id="weakBody"></tbody></table></div>
       <div class="rowbtns">
         <button class="chip" id="btnExport">匯出我的紀錄 (JSON)</button>
         <button class="chip" id="btnImport">匯入紀錄 (JSON)</button>
@@ -307,6 +319,28 @@ h3{margin:22px 0 8px;font-size:15px;font-weight:600}
         <input type="file" id="fileImport" accept="application/json,.json" style="display:none">
       </div>
       <div class="note" style="margin-top:8px">換裝置或換瀏覽器時：先在舊的地方「匯出」，到新的地方登入後「匯入」，紀錄就跟著走。</div>
+    </section>
+
+    <!-- ---- RECORD（測驗紀錄 + 手寫快照）---- -->
+    <section id="tab-record" class="hide">
+      <div class="seg" id="segRecord" style="margin:14px 0">
+        <button data-r="quiz" class="on">測驗紀錄</button>
+        <button data-r="snap">手寫快照</button>
+      </div>
+
+      <div id="recQuiz">
+        <div class="cards">
+          <div class="stat"><div class="v" id="rcCount">0</div><div class="l">測驗次數</div></div>
+          <div class="stat"><div class="v" id="rcAvg">—</div><div class="l">歷次平均正確率</div></div>
+        </div>
+        <h3>每一次測驗（點開看細項）</h3>
+        <div id="quizHistory"></div>
+      </div>
+
+      <div id="recSnap" class="hide">
+        <div class="note">每次手寫都會存一張快照（筆跡向量，很省空間）。點快照可放大對照。</div>
+        <div class="learngrid" id="snapGrid" style="margin-top:12px"></div>
+      </div>
     </section>
 
     <!-- ---- SHARE ---- -->
@@ -365,7 +399,10 @@ h3{margin:22px 0 8px;font-size:15px;font-weight:600}
       <div class="wright">
         <div style="color:var(--dim);font-size:12px" id="wHint">請寫出這個字</div>
         <div class="bigkana" id="wKana">あ</div>
-        <div style="color:var(--dim);font-size:13px;letter-spacing:2px" id="wRomaHint"></div>
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+          <div style="color:var(--dim);font-size:13px;letter-spacing:2px" id="wRomaHint"></div>
+          <button class="chip hide" id="wReveal" style="padding:4px 10px;font-size:12px">🙈 藏讀音</button>
+        </div>
 
         <div id="romaSection">
           <label>羅馬拼音</label>
@@ -376,21 +413,19 @@ h3{margin:22px 0 8px;font-size:15px;font-weight:600}
           <div class="msg" id="wRomaMsg" style="text-align:left"></div>
         </div>
 
-        <button class="btn" id="wGrade">評分我的手寫</button>
+        <button class="btn" id="wGrade">對照範本 · 存快照</button>
+        <div class="msg" id="wMsg" style="text-align:left"></div>
 
         <div class="scorecard hide" id="wCard">
-          <div style="display:flex;align-items:baseline;gap:10px">
-            <div class="scorenum" id="wScore">0</div>
-            <div id="wGrade2" style="font-size:15px;color:var(--dim)"></div>
-          </div>
-          <div class="bar"><i id="wBar" style="width:0%"></i></div>
-          <div class="kv"><span>字形符合度 <b id="wPrec">-</b></span><span>筆畫完整度 <b id="wRec">-</b></span><span>筆畫數 <b id="wStrokes">-</b></span></div>
+          <div id="wFeedback" style="font-size:15px;font-weight:600;margin-bottom:6px"></div>
+          <div class="kv"><span>筆畫數 <b id="wStrokes">-</b></span><span id="wStrokeHint"></span></div>
           <div id="wTips" style="font-size:13px;margin-top:10px;line-height:1.7"></div>
           <div class="legend">
-            <span class="dot" style="background:#3ddc97"></span>寫對的筆跡
+            <span class="dot" style="background:#3ddc97"></span>和範本吻合的筆跡
             <span class="dot" style="background:#ff6b6b"></span>多出來/寫歪的筆跡
-            <span class="dot" style="background:#ffc857"></span>沒寫到的部分
+            <span class="dot" style="background:#ffc857"></span>還沒寫到的部分
           </div>
+          <div class="note" style="margin-top:8px">已存成快照，可到「紀錄 → 手寫快照」回顧進步。</div>
           <div class="rowbtns">
             <button class="chip" id="wAgain">再寫一次</button>
             <button class="chip" id="wNext">下一個字 →</button>
@@ -687,7 +722,7 @@ function detectBackend(cb){
     .catch(function(){ BACKEND=false; if(cb)cb(); });
 }
 
-function blankRecord(){ return {pass:'', created:Date.now(), total:0, romaTry:0, romaOk:0, scores:[], days:{}, chars:{}}; }
+function blankRecord(){ return {pass:'', created:Date.now(), total:0, romaTry:0, romaOk:0, scores:[], days:{}, chars:{}, snaps:[], quizzes:[]}; }
 function persist(){
   if(BACKEND){
     fetch('api/save',{method:'POST',headers:{'Content-Type':'application/json'},
@@ -695,6 +730,67 @@ function persist(){
   } else {
     var db=loadDB(); db[CUR]=DATA; saveDB(db);
   }
+}
+
+/* =====================================================================
+   Records：手寫快照 + 測驗紀錄 + 筆順（寬鬆）分析
+   ===================================================================== */
+// 各假名的參考筆畫數（僅供「差很多才提醒」用，避免變體誤判）
+var STROKE_N = {
+  'あ':3,'い':2,'う':2,'え':2,'お':3,'か':3,'き':4,'く':1,'け':3,'こ':2,
+  'さ':3,'し':1,'す':2,'せ':3,'そ':1,'た':4,'ち':2,'つ':1,'て':1,'と':2,
+  'な':4,'に':3,'ぬ':2,'ね':2,'の':1,'は':3,'ひ':1,'ふ':4,'へ':1,'ほ':4,
+  'ま':3,'み':2,'む':3,'め':2,'も':3,'や':3,'ゆ':2,'よ':2,'ら':2,'り':2,
+  'る':1,'れ':2,'ろ':1,'わ':2,'を':3,'ん':1,
+  'ア':2,'イ':2,'ウ':3,'エ':3,'オ':3,'カ':2,'キ':3,'ク':2,'ケ':3,'コ':2,
+  'サ':3,'シ':3,'ス':2,'セ':2,'ソ':2,'タ':3,'チ':3,'ツ':3,'テ':3,'ト':2,
+  'ナ':2,'ニ':2,'ヌ':2,'ネ':4,'ノ':1,'ハ':2,'ヒ':2,'フ':1,'ヘ':1,'ホ':4,
+  'マ':2,'ミ':3,'ム':2,'メ':2,'モ':3,'ヤ':2,'ユ':2,'ヨ':3,'ラ':2,'リ':2,
+  'ル':2,'レ':1,'ロ':3,'ワ':2,'ヲ':3,'ン':2
+};
+// 把目前筆跡壓成精簡向量（只留整數座標），省空間、可重繪
+function compactStrokes(){
+  return strokes.map(function(s){ return s.map(function(p){ return [Math.round(p.x), Math.round(p.y)]; }); });
+}
+// 存一張手寫快照（最多保留最近 120 張）
+function pushSnap(ch){
+  if(!DATA) return;
+  DATA.snaps.push({t:Date.now(), ch:ch, s:compactStrokes()});
+  if(DATA.snaps.length>120) DATA.snaps=DATA.snaps.slice(-120);
+}
+// 把快照的向量重繪到指定 canvas（size×size）
+function drawSnap(cv, snap){
+  var size=cv.width, cx=cv.getContext('2d');
+  cx.clearRect(0,0,size,size);
+  cx.fillStyle='#fff'; cx.fillRect(0,0,size,size);
+  var sc=size/320;  // 快照座標以 320 手寫板為基準
+  cx.strokeStyle='#16181f'; cx.lineWidth=size/40; cx.lineCap='round'; cx.lineJoin='round';
+  (snap.s||[]).forEach(function(st){
+    if(!st.length) return;
+    cx.beginPath(); cx.moveTo(st[0][0]*sc, st[0][1]*sc);
+    for(var i=1;i<st.length;i++) cx.lineTo(st[i][0]*sc, st[i][1]*sc);
+    if(st.length<2){ cx.arc(st[0][0]*sc, st[0][1]*sc, size/60, 0, Math.PI*2); cx.fillStyle='#16181f'; cx.fill(); }
+    else cx.stroke();
+  });
+}
+// 筆順「寬鬆」分析：只回傳筆畫數，以及是否明顯不是「由上到下、由左到右」
+function analyzeStrokes(ch){
+  var count=strokes.length, expected=STROKE_N[ch];
+  var starts=strokes.map(function(s){ return s[0]; }).filter(Boolean);
+  var up=0, cmp=0;
+  for(var i=1;i<starts.length;i++){
+    cmp++;
+    // 下一筆的起點明顯比上一筆「高很多」= 由下往上寫，視為順序疑慮
+    if(starts[i].y < starts[i-1].y - 320*0.18) up++;
+  }
+  var order = (cmp>=2 && up > cmp/2) ? 'check' : 'ok';
+  return {count:count, expected:expected, order:order};
+}
+// 存一筆測驗紀錄（最多保留最近 100 筆）
+function pushQuiz(entry){
+  if(!DATA) return;
+  DATA.quizzes.push(entry);
+  if(DATA.quizzes.length>100) DATA.quizzes=DATA.quizzes.slice(-100);
 }
 
 /* =====================================================================
@@ -733,6 +829,8 @@ function enter(u, rec){
   if(!DATA.scores) DATA.scores=[];
   if(!DATA.days) DATA.days={};
   if(!DATA.chars) DATA.chars={};
+  if(!DATA.snaps) DATA.snaps=[];        // 手寫快照（筆跡向量）
+  if(!DATA.quizzes) DATA.quizzes=[];    // 測驗紀錄
   localStorage.setItem('gojuon_last', u);
   $('login').classList.add('hide');
   $('app').classList.remove('hide');
@@ -760,11 +858,12 @@ document.querySelectorAll('nav button').forEach(function(b){
   b.onclick = function(){
     document.querySelectorAll('nav button').forEach(function(x){x.classList.remove('on');});
     b.classList.add('on');
-    ['table','learn','quiz','stats','share'].forEach(function(t){
+    ['table','learn','quiz','stats','record','share'].forEach(function(t){
       $('tab-'+t).classList.toggle('hide', t!==b.dataset.tab);
     });
     if(b.dataset.tab==='learn') renderLearn();
     if(b.dataset.tab==='stats') renderStats();
+    if(b.dataset.tab==='record') renderRecords();
     if(b.dataset.tab==='share') updateQR();
   };
 });
@@ -932,9 +1031,11 @@ function buildGrid(){
       if(!it){ d.className='cell empty'; g.appendChild(d); return; }
       var ch = kanaMode==='hira'? it[0] : it[1];
       var st = statOf(ch);
-      d.className='cell';
+      // 進度標記：練過(≥1)打勾、練熟(≥5)高亮邊框
+      d.className='cell' + (st.n>=5? ' familiar' : (st.n? ' practiced' : ''));
       d.innerHTML = '<div class="k">'+ch+'</div><div class="r">'+it[2]+'</div>'+
         (st.n? '<div class="n">'+st.n+'</div>':'') +
+        (st.n? '<div class="chk">✓</div>':'') +
         (st.n? '<div class="heat" style="width:'+Math.min(100, st.n*10)+'%"></div>':'');
       d.onclick=function(){
         // 找出此字在 ALL 的位置，之後可用「上一個／下一個」依序練習
@@ -1209,41 +1310,47 @@ function gradeText(s){
 
 $('wGrade').onclick = function(){
   var res = gradeHandwriting();
-  if(!res){ msgWrite('畫布是空的，先寫一次再評分'); return; }
+  if(!res){ msgWrite('畫布是空的，先寫一次再看'); return; }
   $('wCard').classList.remove('hide');
-  // 手機上評分卡在下方，捲進視野讓使用者看到結果
+  // 手機上回饋卡在下方，捲進視野讓使用者看到結果
   setTimeout(function(){ try{ $('wCard').scrollIntoView({behavior:'smooth', block:'nearest'}); }catch(e){} }, 30);
-  $('wScore').textContent = res.score;
-  $('wScore').style.color = res.score>=70? 'var(--good)' : (res.score>=50? 'var(--warn)':'var(--bad)');
-  $('wGrade2').textContent = gradeText(res.score);
-  $('wBar').style.width = res.score+'%';
-  $('wPrec').textContent = Math.round(res.precision*100)+'%';
-  $('wRec').textContent = Math.round(res.recall*100)+'%';
-  $('wStrokes').textContent = res.strokes;
+
+  // 質化回饋（不給數字分數）＋ 筆畫數/筆順寬鬆提示
+  var an = analyzeStrokes(CUR_CH);
+  $('wStrokes').textContent = an.count;
+  var bigDiff = (an.expected!=null && Math.abs(an.count-an.expected)>=2);
+  $('wStrokeHint').textContent = bigDiff ? '（一般約 '+an.expected+' 畫）' : '';
+
+  var fb;
+  if(res.recall>=0.7 && res.precision>=0.7) fb='字形很接近範本了 👍';
+  else if(res.recall>=0.5) fb='有形狀了，再對照描紅修一下';
+  else fb='再對照範本描紅寫一次';
+  $('wFeedback').textContent = fb;
 
   var tips=[];
-  if(res.guess && res.guess.ch !== CUR_CH && res.score < 88)
+  if(res.guess && res.guess.ch !== CUR_CH && res.recall<0.7)
     tips.push('<span style="color:var(--warn)">🔍 你寫的比較像「'+res.guess.ch+'」('+res.guess.roma+')</span>');
   if(res.scale >= 1.09) tips.push('字寫得偏小，可以放大一點填滿格子');
   if(res.scale <= 0.93) tips.push('字寫得偏大，稍微縮小一點');
   if(res.recall < 0.6) tips.push('有筆畫沒寫到（黃色部分）');
   else if(res.precision < 0.6) tips.push('有多餘或偏離的筆畫（紅色部分）');
+  if(bigDiff) tips.push('筆畫數和範本差比較多，注意每一筆的分段');
+  if(an.order==='check') tips.push('提醒：日文筆順一般「由上到下、由左到右」');
   $('wTips').innerHTML = tips.join('<br>');
 
-  // record
+  // 存快照 + 記錄練習次數（不記分數）
+  pushSnap(CUR_CH);
   DATA.total++;
-  DATA.scores.push(res.score);
-  if(DATA.scores.length>500) DATA.scores=DATA.scores.slice(-500);
   var dk=new Date().toISOString().slice(0,10);
   DATA.days[dk]=(DATA.days[dk]||0)+1;
   var st = DATA.chars[CUR_CH] || {n:0,sum:0,best:0};
-  st.n++; st.sum+=res.score; st.best=Math.max(st.best,res.score);
+  st.n++;
   DATA.chars[CUR_CH]=st;
   persist(); refreshHeader();
 
   if(quiz.active) quizRecord(res.score);
 };
-function msgWrite(t){ var e=$('wRomaMsg'); msg(e,t,'err'); setTimeout(function(){ if(e.textContent===t) msg(e,''); },2200); }
+function msgWrite(t){ var e=$('wMsg'); msg(e,t,'err'); setTimeout(function(){ if(e.textContent===t) msg(e,''); },2200); }
 
 /* ---- romaji check ---- */
 $('wRomaChk').onclick = checkRoma;
@@ -1269,13 +1376,18 @@ function openWriter(opt){
   CUR_CH=opt.ch; CUR_ROMA=opt.roma; CUR_MODE=opt.mode||'free';
   strokes=[]; redrawInk(); ovCv.style.opacity=0;
   $('wCard').classList.add('hide');
-  $('wRoma').value=''; msg($('wRomaMsg'),'');
+  $('wRoma').value=''; msg($('wRomaMsg'),''); msg($('wMsg'),'');
   var hideChar = (CUR_MODE==='sound');
   $('wKana').textContent = hideChar ? '？' : CUR_CH;
   $('wKana').style.color = hideChar ? 'var(--dim)' : '';
   $('wHint').textContent = CUR_MODE==='sound' ? '聽發音，寫出這個假名' :
                            CUR_MODE==='roma'  ? '看羅馬拼音，寫出對應假名' : '請照著寫一次';
-  $('wRomaHint').textContent = (CUR_MODE==='roma') ? '「'+CUR_ROMA+'」' : (hideChar? '（作答後揭曉）' : CUR_ROMA);
+  if(CUR_MODE==='free'){
+    updateReadingDisplay();     // 依「藏讀音」狀態顯示
+  } else {
+    $('wRomaHint').textContent = (CUR_MODE==='roma') ? '「'+CUR_ROMA+'」' : (hideChar? '（作答後揭曉）' : CUR_ROMA);
+  }
+  $('wReveal').classList.toggle('hide', CUR_MODE!=='free');  // 只有自由練習才有藏讀音
   $('wTrace').classList.toggle('hide', hideChar || CUR_MODE==='roma');
   // 自由練習（從五十音表點字）只練手寫、看字形回饋，不需要輸入羅馬拼音
   $('romaSection').classList.toggle('hide', CUR_MODE==='free');
@@ -1303,6 +1415,29 @@ function openFreeAt(i){
 }
 $('wPrev').onclick     = function(){ openFreeAt(freeIdx - 1); };
 $('wFreeNext').onclick = function(){ openFreeAt(freeIdx + 1); };
+
+/* ---- C：自由練習可藏起讀音，自我測驗 ---- */
+var hideReading=false;
+function updateReadingDisplay(){
+  if(CUR_MODE!=='free') return;
+  $('wRomaHint').textContent = hideReading ? '？（點「看讀音」揭曉）' : CUR_ROMA;
+  $('wReveal').textContent = hideReading ? '👁 看讀音' : '🙈 藏讀音';
+}
+$('wReveal').onclick = function(){ hideReading=!hideReading; updateReadingDisplay(); };
+
+/* ---- B：手機在手寫視窗左右滑動換字（起點在手寫板上時當作畫畫，不換字）---- */
+(function(){
+  var sx=0, sy=0, onPad=false;
+  var modal=document.querySelector('#writerMask .modal');
+  modal.addEventListener('touchstart', function(e){
+    var t=e.touches[0]; sx=t.clientX; sy=t.clientY; onPad=(e.target===inkCv);
+  }, {passive:true});
+  modal.addEventListener('touchend', function(e){
+    if(onPad || CUR_MODE!=='free' || quiz.active) return;
+    var t=e.changedTouches[0], dx=t.clientX-sx, dy=t.clientY-sy;
+    if(Math.abs(dx)>60 && Math.abs(dx)>Math.abs(dy)*1.5) openFreeAt(freeIdx + (dx<0? 1 : -1));
+  }, {passive:true});
+})();
 
 $('wClose').onclick=function(){ quiz.active=false; closeWriter(); };
 $('writerMask').addEventListener('click', function(e){ if(e.target===$('writerMask')){ quiz.active=false; closeWriter(); } });
@@ -1398,7 +1533,11 @@ function renderQuizSummary(){
   });
   html+='</tbody></table></div>';
   $('qzList').innerHTML=html;
-  renderStats(); buildGrid();
+  // 存成測驗紀錄
+  pushQuiz({t:Date.now(), kind:'write', kana:quiz.kana, mode:quiz.mode,
+    total:quiz.list.length, pct:avg, romaRight:quiz.romaRight,
+    items: quiz.list.map(function(q,i){ return {ch:q.ch, roma:q.roma, score:(typeof quiz.scores[i]==='number'?quiz.scores[i]:null)}; })});
+  persist(); renderStats(); buildGrid();
 }
 
 /* =====================================================================
@@ -1472,7 +1611,9 @@ function finishType(){
   });
   html+='</tbody></table></div>';
   $('typeResult').innerHTML=html;
-  // 存檔並更新統計
+  // 存成測驗紀錄
+  pushQuiz({t:Date.now(), kind:'type', kana:tquiz.kana, total:total, correct:right, pct:pct,
+    items: tquiz.answers.map(function(a){ return {ch:a.ch, roma:a.roma, input:a.input, ok:a.ok}; })});
   persist(); renderStats();
 }
 
@@ -1481,34 +1622,79 @@ function finishType(){
    ===================================================================== */
 function renderStats(){
   if(!DATA) return;
+  var chars=DATA.chars||{}, keys=Object.keys(chars);
   $('stTotal').textContent = DATA.total;
-  var s=DATA.scores;
-  $('stAvg').textContent = s.length? Math.round(s.reduce(function(a,b){return a+b;},0)/s.length) : '—';
-  $('stPass').textContent = s.length? Math.round(s.filter(function(x){return x>=70;}).length/s.length*100)+'%' : '—';
-  $('stCovered').textContent = Object.keys(DATA.chars).length+' / '+TOTAL_CHARS;
+  $('stCovered').textContent = keys.length+' / '+TOTAL_CHARS;
+  $('stFam').textContent = keys.filter(function(ch){return chars[ch].n>=5;}).length;
+  $('stQuiz').textContent = (DATA.quizzes||[]).length;
   $('stRoma').textContent = DATA.romaTry? Math.round(DATA.romaOk/DATA.romaTry*100)+'%' : '—';
-  $('stDays').textContent = Object.keys(DATA.days).length;
+  $('stDays').textContent = Object.keys(DATA.days||{}).length;
 
-  var last=s.slice(-30), sp=$('spark'); sp.innerHTML='';
-  last.forEach(function(v){
-    var i=document.createElement('i');
-    i.style.height=Math.max(3,v)+'%';
-    i.title=v+' 分';
-    if(v<50) i.style.background='linear-gradient(180deg,#ff6b6b,#8f2f2f)';
-    else if(v<70) i.style.background='linear-gradient(180deg,#ffc857,#8a6b16)';
-    sp.appendChild(i);
-  });
-  if(!last.length) sp.innerHTML='<div class="note">還沒有紀錄</div>';
-
-  var arr=Object.keys(DATA.chars).map(function(ch){
-    var st=DATA.chars[ch];
-    var found=null;
-    ALL.forEach(function(x){ if(x.h===ch||x.k===ch) found=x.r; });
-    return {ch:ch, roma:found||'', n:st.n, avg:Math.round(st.sum/st.n), best:st.best};
-  }).sort(function(a,b){ return a.avg-b.avg; }).slice(0,10);
+  // 練最少的字（次數由少到多）
+  var arr=keys.map(function(ch){
+    var found=null; ALL.forEach(function(x){ if(x.h===ch||x.k===ch) found=x.r; });
+    return {ch:ch, roma:found||'', n:chars[ch].n};
+  }).sort(function(a,b){ return a.n-b.n; }).slice(0,10);
   $('weakBody').innerHTML = arr.length? arr.map(function(x){
-    return '<tr><td style="font-size:22px">'+x.ch+'</td><td>'+x.roma+'</td><td>'+x.n+'</td><td>'+x.avg+'</td><td>'+x.best+'</td></tr>';
-  }).join('') : '<tr><td colspan="5" class="note">還沒有紀錄</td></tr>';
+    return '<tr><td style="font-size:22px">'+x.ch+'</td><td>'+x.roma+'</td><td>'+x.n+'</td></tr>';
+  }).join('') : '<tr><td colspan="3" class="note">還沒有紀錄</td></tr>';
+}
+
+/* =====================================================================
+   Records tab：測驗紀錄 + 手寫快照相簿
+   ===================================================================== */
+document.querySelectorAll('#segRecord button').forEach(function(b){
+  b.onclick=function(){
+    document.querySelectorAll('#segRecord button').forEach(function(x){x.classList.remove('on');});
+    b.classList.add('on');
+    var r=b.dataset.r;
+    $('recQuiz').classList.toggle('hide', r!=='quiz');
+    $('recSnap').classList.toggle('hide', r!=='snap');
+    if(r==='snap') renderSnaps();
+  };
+});
+function fmtTime(t){ var d=new Date(t); function p(n){return (n<10?'0':'')+n;} return (d.getMonth()+1)+'/'+p(d.getDate())+' '+p(d.getHours())+':'+p(d.getMinutes()); }
+var KANA_LABEL={hira:'平假名',kata:'片假名',both:'混合'};
+var MODE_LABEL={sound:'聽音寫字',roma:'看拼音寫字',see:'看字寫字'};
+function renderRecords(){
+  if(!DATA) return;
+  var qs=DATA.quizzes||[];
+  $('rcCount').textContent=qs.length;
+  var pcts=qs.map(function(q){return typeof q.pct==='number'?q.pct:null;}).filter(function(x){return x!=null;});
+  $('rcAvg').textContent = pcts.length? Math.round(pcts.reduce(function(a,b){return a+b;},0)/pcts.length)+'%' : '—';
+  var host=$('quizHistory');
+  if(!qs.length){ host.innerHTML='<div class="note">還沒有測驗紀錄，去「練習模式」跑一輪吧。</div>'; return; }
+  host.innerHTML = qs.slice().reverse().map(function(q){
+    var kindTxt = q.kind==='type'? '拼音測驗' : '手寫測驗';
+    var meta = (KANA_LABEL[q.kana]||q.kana||'') + (q.mode? ' · '+(MODE_LABEL[q.mode]||q.mode):'');
+    var result = q.kind==='type'? ('答對 '+q.correct+'/'+q.total+'（'+q.pct+'%）') : ('平均 '+q.pct+' 分 · '+q.total+' 題');
+    var head = q.kind==='type'? '<tr><th>假名</th><th>你的答案</th><th>正解</th><th></th></tr>' : '<tr><th>假名</th><th>羅馬拼音</th><th>分數</th></tr>';
+    var items=(q.items||[]).map(function(it){
+      if(q.kind==='type'){
+        var mk=it.ok?'<span style="color:var(--good)">✓</span>':'<span style="color:var(--bad)">✗</span>';
+        return '<tr><td style="font-size:20px">'+it.ch+'</td><td>'+(it.input||'—')+'</td><td>'+it.roma+'</td><td>'+mk+'</td></tr>';
+      }
+      var sc=(typeof it.score==='number')?it.score:'—';
+      return '<tr><td style="font-size:20px">'+it.ch+'</td><td>'+it.roma+'</td><td>'+sc+'</td></tr>';
+    }).join('');
+    return '<details class="qrec"><summary><b>'+kindTxt+'</b> · '+meta+' — '+result+' <span class="qtime">'+fmtTime(q.t)+'</span></summary>'+
+           '<div class="tscroll"><table class="hist"><thead>'+head+'</thead><tbody>'+items+'</tbody></table></div></details>';
+  }).join('');
+}
+function renderSnaps(){
+  if(!DATA) return;
+  var snaps=(DATA.snaps||[]).slice().reverse();
+  var g=$('snapGrid'); g.innerHTML='';
+  if(!snaps.length){ g.innerHTML='<div class="note">還沒有手寫快照，去五十音表寫幾個字吧。</div>'; return; }
+  snaps.forEach(function(sn){
+    var d=document.createElement('div'); d.className='lcard';
+    var cv=document.createElement('canvas'); cv.width=120; cv.height=120;
+    cv.style.width='100%'; cv.style.maxWidth='120px'; cv.style.borderRadius='10px';
+    d.appendChild(cv); drawSnap(cv, sn);
+    var cap=document.createElement('div'); cap.className='lr';
+    cap.innerHTML='<b style="font-size:16px;color:var(--fg)">'+sn.ch+'</b> · '+fmtTime(sn.t);
+    d.appendChild(cap); g.appendChild(d);
+  });
 }
 $('btnExport').onclick=function(){
   var blob=new Blob([JSON.stringify({user:CUR,data:DATA},null,2)],{type:'application/json'});
@@ -1535,6 +1721,8 @@ $('fileImport').onchange=function(e){
     DATA.scores  = Array.isArray(rec.scores)                ? rec.scores.slice(-500) : [];
     DATA.days    = (rec.days  && typeof rec.days==='object')  ? rec.days  : {};
     DATA.chars   = (rec.chars && typeof rec.chars==='object') ? rec.chars : {};
+    DATA.snaps   = Array.isArray(rec.snaps)   ? rec.snaps.slice(-120) : [];
+    DATA.quizzes = Array.isArray(rec.quizzes) ? rec.quizzes.slice(-100) : [];
     persist(); refreshHeader(); renderStats(); buildGrid();
     alert('匯入完成！已載入 '+DATA.total+' 次手寫紀錄。');
   };
@@ -1611,6 +1799,12 @@ $('btnQrCopy').onclick=function(){
 };
 
 drawGuide();
+
+/* PWA：Service Worker 只在安全環境(https 或 localhost)註冊；
+   用 http://家裡IP 連時瀏覽器不算安全環境，會自動略過（退化為一般網頁）。 */
+if('serviceWorker' in navigator && (location.protocol==='https:' || location.hostname==='localhost' || location.hostname==='127.0.0.1')){
+  navigator.serviceWorker.register('sw.js').catch(function(){});
+}
 </script>
 </body>
 </html>

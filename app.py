@@ -88,6 +88,22 @@ def index():
     return send_from_directory(BASE, "index.html")
 
 
+# PWA 靜態檔（讓「加到主畫面」在同一伺服器可運作）
+@app.route("/manifest.json")
+def manifest():
+    return send_from_directory(BASE, "manifest.json", mimetype="application/manifest+json")
+
+
+@app.route("/sw.js")
+def service_worker():
+    return send_from_directory(BASE, "sw.js", mimetype="application/javascript")
+
+
+@app.route("/icon.svg")
+def icon():
+    return send_from_directory(BASE, "icon.svg", mimetype="image/svg+xml")
+
+
 # ─────────────────────────────────────────
 # API
 # ─────────────────────────────────────────
