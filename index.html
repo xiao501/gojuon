@@ -170,26 +170,84 @@ h3{margin:22px 0 8px;font-size:15px;font-weight:600}
 
     <!-- ---- QUIZ ---- -->
     <section id="tab-quiz" class="hide">
+      <!-- 測驗類型切換：手寫測驗 / 拼音測驗 -->
       <div class="toolbar">
-        <div class="seg" id="segQuizKana">
-          <button data-k="hira" class="on">平假名</button>
-          <button data-k="kata">片假名</button>
-          <button data-k="both">混合</button>
+        <div class="seg" id="segQuizType">
+          <button data-t="write" class="on">手寫測驗</button>
+          <button data-t="type">拼音測驗</button>
         </div>
-        <div class="seg" id="segQuizMode">
-          <button data-m="sound" class="on">聽音寫字</button>
-          <button data-m="roma">看羅馬拼音寫字</button>
-          <button data-m="see">看字寫字</button>
+      </div>
+
+      <!-- 手寫測驗 -->
+      <div id="quizWriteBox">
+        <div class="toolbar">
+          <div class="seg" id="segQuizKana">
+            <button data-k="hira" class="on">平假名</button>
+            <button data-k="kata">片假名</button>
+            <button data-k="both">混合</button>
+          </div>
+          <div class="seg" id="segQuizMode">
+            <button data-m="sound" class="on">聽音寫字</button>
+            <button data-m="roma">看羅馬拼音寫字</button>
+            <button data-m="see">看字寫字</button>
+          </div>
+          <div class="seg" id="segQuizCount">
+            <button data-c="10" class="on">10 題</button>
+            <button data-c="20">20 題</button>
+            <button data-c="30">30 題</button>
+            <button data-c="all">全部</button>
+          </div>
+          <button class="chip" id="btnQuizStart">開始 10 題</button>
         </div>
-        <button class="chip" id="btnQuizStart">開始 10 題</button>
+        <div class="cards">
+          <div class="stat"><div class="v" id="qzProg">—</div><div class="l">進度</div></div>
+          <div class="stat"><div class="v" id="qzAvg">—</div><div class="l">本輪平均分</div></div>
+          <div class="stat"><div class="v" id="qzBest">—</div><div class="l">本輪最高分</div></div>
+        </div>
+        <div id="qzList"></div>
+        <div class="note">聽音寫字：只播放發音，你要寫出對應的假名並填入羅馬拼音。</div>
       </div>
-      <div class="cards">
-        <div class="stat"><div class="v" id="qzProg">—</div><div class="l">進度</div></div>
-        <div class="stat"><div class="v" id="qzAvg">—</div><div class="l">本輪平均分</div></div>
-        <div class="stat"><div class="v" id="qzBest">—</div><div class="l">本輪最高分</div></div>
+
+      <!-- 拼音測驗：看假名→打羅馬拼音（純打字、不手寫） -->
+      <div id="quizTypeBox" class="hide">
+        <div class="toolbar">
+          <div class="seg" id="segTypeKana">
+            <button data-k="hira" class="on">平假名</button>
+            <button data-k="kata">片假名</button>
+            <button data-k="both">混合</button>
+          </div>
+          <div class="seg" id="segTypeCount">
+            <button data-c="10" class="on">10 題</button>
+            <button data-c="20">20 題</button>
+            <button data-c="30">30 題</button>
+            <button data-c="50">50 題</button>
+          </div>
+          <button class="chip" id="btnTypeStart">開始 10 題</button>
+        </div>
+
+        <!-- 作答區 -->
+        <div id="typePlay" class="hide">
+          <div class="cards">
+            <div class="stat"><div class="v" id="tpProg">—</div><div class="l">進度</div></div>
+            <div class="stat"><div class="v" id="tpRight">—</div><div class="l">目前答對</div></div>
+          </div>
+          <div class="scorecard">
+            <div style="text-align:center;margin-bottom:6px">
+              <div class="bigkana" id="tpKana">あ</div>
+            </div>
+            <label>羅馬拼音</label>
+            <div class="romabox">
+              <input id="tpInput" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="輸入羅馬拼音後按 Enter">
+              <button class="chip" id="tpNext">下一題 →</button>
+            </div>
+            <div class="msg" id="tpMsg" style="text-align:left"></div>
+          </div>
+        </div>
+
+        <!-- 結果區 -->
+        <div id="typeResult"></div>
+        <div class="note">看假名，直接打出羅馬拼音，按 Enter 或「下一題」繼續。不會開手寫、不評字形。題數 10～50。</div>
       </div>
-      <div id="qzList"></div>
-      <div class="note">聽音寫字：只播放發音，你要寫出對應的假名並填入羅馬拼音。</div>
     </section>
 
     <!-- ---- STATS ---- -->
@@ -1098,12 +1156,48 @@ document.addEventListener('keydown', function(e){ if(e.key==='Escape' && !$('wri
 /* =====================================================================
    Quiz
    ===================================================================== */
+/* ---- 測驗類型切換：手寫測驗 / 拼音測驗 ---- */
+document.querySelectorAll('#segQuizType button').forEach(function(b){
+  b.onclick=function(){
+    document.querySelectorAll('#segQuizType button').forEach(function(x){x.classList.remove('on');});
+    b.classList.add('on');
+    var t=b.dataset.t;
+    $('quizWriteBox').classList.toggle('hide', t!=='write');
+    $('quizTypeBox').classList.toggle('hide', t!=='type');
+  };
+});
+
+/* ---- 共用：依 seg 分段按鈕算出要出的題數，並 clamp 在 [lo, min(hi,avail)] ---- */
+function segCountValue(segId, avail, lo, hi){
+  var el=document.querySelector('#'+segId+' button.on');
+  var v=el? el.dataset.c : String(lo);
+  var n = (v==='all') ? avail : parseInt(v,10);
+  if(isNaN(n)) n=lo;
+  n = Math.min(n, hi, avail);      // 不超過上限，也不超過題庫可用數
+  n = Math.max(n, Math.min(lo, avail)); // 不低於下限（題庫太小則用題庫數）
+  return n;
+}
+/* ---- 依所選題數更新「開始」按鈕文字 ---- */
+function updateWriteStartLabel(){
+  var el=document.querySelector('#segQuizCount button.on');
+  var v=el? el.dataset.c : '10';
+  $('btnQuizStart').textContent = (v==='all') ? '開始全部題' : ('開始 '+v+' 題');
+}
+function updateTypeStartLabel(){
+  var el=document.querySelector('#segTypeCount button.on');
+  var v=el? el.dataset.c : '10';
+  $('btnTypeStart').textContent = '開始 '+v+' 題';
+}
+
 var quiz={active:false, list:[], idx:0, scores:[], mode:'sound', kana:'hira', romaRight:0};
 document.querySelectorAll('#segQuizKana button').forEach(function(b){
   b.onclick=function(){ document.querySelectorAll('#segQuizKana button').forEach(function(x){x.classList.remove('on');}); b.classList.add('on'); quiz.kana=b.dataset.k; };
 });
 document.querySelectorAll('#segQuizMode button').forEach(function(b){
   b.onclick=function(){ document.querySelectorAll('#segQuizMode button').forEach(function(x){x.classList.remove('on');}); b.classList.add('on'); quiz.mode=b.dataset.m; };
+});
+document.querySelectorAll('#segQuizCount button').forEach(function(b){
+  b.onclick=function(){ document.querySelectorAll('#segQuizCount button').forEach(function(x){x.classList.remove('on');}); b.classList.add('on'); updateWriteStartLabel(); };
 });
 $('btnQuizStart').onclick=function(){
   var pool=[];
@@ -1112,7 +1206,8 @@ $('btnQuizStart').onclick=function(){
     if(quiz.kana==='kata'||quiz.kana==='both') pool.push({ch:x.k,roma:x.r});
   });
   for(var i=pool.length-1;i>0;i--){ var j=Math.floor(Math.random()*(i+1)); var t=pool[i]; pool[i]=pool[j]; pool[j]=t; }
-  quiz.list=pool.slice(0,10); quiz.idx=0; quiz.scores=[]; quiz.romaRight=0; quiz.active=true;
+  var want=segCountValue('segQuizCount', pool.length, 1, pool.length); // 題數 clamp 在 1 ~ 題庫可用數
+  quiz.list=pool.slice(0,want); quiz.idx=0; quiz.scores=[]; quiz.romaRight=0; quiz.active=true;
   $('qzList').innerHTML='';
   nextQuiz();
 };
@@ -1148,6 +1243,81 @@ function renderQuizSummary(){
   html+='</tbody></table></div>';
   $('qzList').innerHTML=html;
   renderStats(); buildGrid();
+}
+
+/* =====================================================================
+   Typing quiz — 看假名→填羅馬拼音（純打字、不手寫）
+   ===================================================================== */
+var tquiz={active:false, list:[], idx:0, kana:'hira', answers:[]};
+document.querySelectorAll('#segTypeKana button').forEach(function(b){
+  b.onclick=function(){ document.querySelectorAll('#segTypeKana button').forEach(function(x){x.classList.remove('on');}); b.classList.add('on'); tquiz.kana=b.dataset.k; };
+});
+document.querySelectorAll('#segTypeCount button').forEach(function(b){
+  b.onclick=function(){ document.querySelectorAll('#segTypeCount button').forEach(function(x){x.classList.remove('on');}); b.classList.add('on'); updateTypeStartLabel(); };
+});
+$('btnTypeStart').onclick=function(){
+  var pool=[];
+  ALL.forEach(function(x){
+    if(tquiz.kana==='hira'||tquiz.kana==='both') pool.push({ch:x.h,roma:x.r});
+    if(tquiz.kana==='kata'||tquiz.kana==='both') pool.push({ch:x.k,roma:x.r});
+  });
+  // 沿用洗牌
+  for(var i=pool.length-1;i>0;i--){ var j=Math.floor(Math.random()*(i+1)); var t=pool[i]; pool[i]=pool[j]; pool[j]=t; }
+  var want=segCountValue('segTypeCount', pool.length, 10, 50); // 題數 clamp 10 ~ 50
+  tquiz.list=pool.slice(0,want); tquiz.idx=0; tquiz.answers=[]; tquiz.active=true;
+  $('typeResult').innerHTML='';
+  $('typePlay').classList.remove('hide');
+  nextType();
+};
+function nextType(){
+  if(tquiz.idx>=tquiz.list.length){ finishType(); return; }
+  var q=tquiz.list[tquiz.idx];
+  $('tpKana').textContent=q.ch;
+  $('tpInput').value=''; msg($('tpMsg'),'');
+  updateTypeHead();
+  $('tpInput').focus();
+}
+function updateTypeHead(){
+  $('tpProg').textContent=Math.min(tquiz.idx+1,tquiz.list.length)+' / '+tquiz.list.length;
+  var right=tquiz.answers.filter(function(a){return a.ok;}).length;
+  $('tpRight').textContent=right;
+}
+function submitType(){
+  if(!tquiz.active) return;
+  var q=tquiz.list[tquiz.idx];
+  var val=$('tpInput').value;
+  if(!val.trim()){ msg($('tpMsg'),'請先輸入羅馬拼音'); return; }
+  var ok=romaOk(val, q.roma);
+  // 反映到統計：比照現有邏輯，每題都 romaTry++，答對 romaOk++
+  DATA.romaTry++; if(ok) DATA.romaOk++;
+  tquiz.answers.push({ch:q.ch, roma:q.roma, input:val.trim(), ok:ok});
+  tquiz.idx++;
+  nextType();
+}
+$('tpNext').onclick=submitType;
+$('tpInput').addEventListener('keydown', function(e){ if(e.key==='Enter'){ e.preventDefault(); submitType(); } });
+function finishType(){
+  tquiz.active=false;
+  $('typePlay').classList.add('hide');
+  var total=tquiz.answers.length;
+  var right=tquiz.answers.filter(function(a){return a.ok;}).length;
+  var pct= total? Math.round(right/total*100) : 0;
+  var col = pct>=70? 'var(--good)' : (pct>=50? 'var(--warn)':'var(--bad)');
+  var html='<div class="scorecard" style="margin-top:14px">';
+  html+='<div style="display:flex;align-items:baseline;gap:10px">';
+  html+='<div class="scorenum" style="color:'+col+'">'+pct+'</div>';
+  html+='<div style="font-size:15px;color:var(--dim)">分 · 答對 '+right+' / '+total+' 題</div></div>';
+  html+='<div class="bar"><i style="width:'+pct+'%"></i></div>';
+  html+='<table class="hist" style="margin-top:12px"><thead><tr><th>假名</th><th>你的答案</th><th>正確答案</th><th>結果</th></tr></thead><tbody>';
+  tquiz.answers.forEach(function(a){
+    var mark = a.ok? '<span style="color:var(--good);font-weight:700">✓</span>' : '<span style="color:var(--bad);font-weight:700">✗</span>';
+    var yourCol = a.ok? 'var(--good)' : 'var(--bad)';
+    html+='<tr><td style="font-size:22px">'+a.ch+'</td><td style="color:'+yourCol+'">'+(a.input||'—')+'</td><td>'+a.roma+'</td><td>'+mark+'</td></tr>';
+  });
+  html+='</tbody></table></div>';
+  $('typeResult').innerHTML=html;
+  // 存檔並更新統計
+  persist(); renderStats();
 }
 
 /* =====================================================================
