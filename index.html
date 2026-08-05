@@ -89,8 +89,9 @@ nav button.on{background:var(--accent);border-color:var(--accent);color:#0d1020;
 @media(max-width:520px){.lcard .lk{font-size:30px}.lcard .lsrc{font-size:24px}}
 
 /* ---------- modal / writer ---------- */
-.mask{position:fixed;inset:0;background:rgba(6,8,14,.82);z-index:50;display:flex;align-items:center;justify-content:center;padding:12px;overflow:auto}
-.modal{background:var(--bg2);border:1px solid var(--line);border-radius:18px;padding:18px;width:100%;max-width:820px;position:relative}
+/* align-items:flex-start + 子層 margin:auto：內容比螢幕高時頂端仍可捲到（叉叉不會被推出畫面外） */
+.mask{position:fixed;inset:0;background:rgba(6,8,14,.82);z-index:50;display:flex;align-items:flex-start;padding:12px;overflow:auto}
+.modal{background:var(--bg2);border:1px solid var(--line);border-radius:18px;padding:18px;width:100%;max-width:820px;position:relative;margin:auto}
 .modal .close{position:absolute;top:10px;right:10px;z-index:4;background:rgba(15,17,23,.55);border:none;color:#fff;font-size:22px;cursor:pointer;line-height:1;width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center}
 .wcols{display:flex;gap:18px;flex-wrap:wrap}
 .wleft{flex:0 0 auto;margin:0 auto;width:min(320px,80vw)}   /* 綁定到手寫板寬度，讓工具列在此寬度內換行 */
@@ -366,12 +367,14 @@ h3{margin:22px 0 8px;font-size:15px;font-weight:600}
         <div class="bigkana" id="wKana">あ</div>
         <div style="color:var(--dim);font-size:13px;letter-spacing:2px" id="wRomaHint"></div>
 
-        <label>羅馬拼音</label>
-        <div class="romabox">
-          <input id="wRoma" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="例如 a / ka / shi">
-          <button class="chip" id="wRomaChk">檢查</button>
+        <div id="romaSection">
+          <label>羅馬拼音</label>
+          <div class="romabox">
+            <input id="wRoma" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="例如 a / ka / shi">
+            <button class="chip" id="wRomaChk">檢查</button>
+          </div>
+          <div class="msg" id="wRomaMsg" style="text-align:left"></div>
         </div>
-        <div class="msg" id="wRomaMsg" style="text-align:left"></div>
 
         <button class="btn" id="wGrade">評分我的手寫</button>
 
@@ -1208,6 +1211,8 @@ $('wGrade').onclick = function(){
   var res = gradeHandwriting();
   if(!res){ msgWrite('畫布是空的，先寫一次再評分'); return; }
   $('wCard').classList.remove('hide');
+  // 手機上評分卡在下方，捲進視野讓使用者看到結果
+  setTimeout(function(){ try{ $('wCard').scrollIntoView({behavior:'smooth', block:'nearest'}); }catch(e){} }, 30);
   $('wScore').textContent = res.score;
   $('wScore').style.color = res.score>=70? 'var(--good)' : (res.score>=50? 'var(--warn)':'var(--bad)');
   $('wGrade2').textContent = gradeText(res.score);
@@ -1272,6 +1277,8 @@ function openWriter(opt){
                            CUR_MODE==='roma'  ? '看羅馬拼音，寫出對應假名' : '請照著寫一次';
   $('wRomaHint').textContent = (CUR_MODE==='roma') ? '「'+CUR_ROMA+'」' : (hideChar? '（作答後揭曉）' : CUR_ROMA);
   $('wTrace').classList.toggle('hide', hideChar || CUR_MODE==='roma');
+  // 自由練習（從五十音表點字）只練手寫、看字形回饋，不需要輸入羅馬拼音
+  $('romaSection').classList.toggle('hide', CUR_MODE==='free');
   drawGuide();
   $('wNext').classList.toggle('hide', !quiz.active);
   // 自由練習模式：顯示「上一個／下一個」，可依序走過整張表；測驗模式則隱藏
@@ -1279,6 +1286,7 @@ function openWriter(opt){
   $('wPrev').classList.toggle('hide', !freeNav);
   $('wFreeNext').classList.toggle('hide', !freeNav);
   $('writerMask').classList.remove('hide');
+  $('writerMask').scrollTop = 0;   // 每次開新字都從頂端（手寫板）開始看
   if(CUR_MODE==='sound') setTimeout(function(){ speak(CUR_CH); }, 250);
 }
 function closeWriter(){ $('writerMask').classList.add('hide'); if(window.speechSynthesis) speechSynthesis.cancel(); }
