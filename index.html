@@ -349,10 +349,12 @@ h3{margin:22px 0 8px;font-size:15px;font-weight:600}
           <canvas id="ovCv"></canvas>
         </div>
         <div class="padtools">
+          <button class="chip hide" id="wPrev">◀ 上一個</button>
           <button class="chip" id="wUndo">↶ 復原</button>
           <button class="chip" id="wClear">清除</button>
           <button class="chip on" id="wTrace">描紅</button>
           <button class="chip" id="wPlay">🔊 發音</button>
+          <button class="chip hide" id="wFreeNext">下一個 ▶</button>
         </div>
       </div>
       <div class="wright">
@@ -937,7 +939,11 @@ function buildGrid(){
       d.innerHTML = '<div class="k">'+ch+'</div><div class="r">'+it[2]+'</div>'+
         (st.n? '<div class="n">'+st.n+'</div>':'') +
         (st.n? '<div class="heat" style="width:'+Math.min(100, st.n*10)+'%"></div>':'');
-      d.onclick=function(){ speak(ch); openWriter({ch:ch, roma:it[2], mode:'free'}); };
+      d.onclick=function(){
+        // 找出此字在 ALL 的位置，之後可用「上一個／下一個」依序練習
+        var idx=0; for(var k=0;k<ALL.length;k++){ if(ALL[k].r===it[2]){ idx=k; break; } }
+        openFreeAt(idx);
+      };
       g.appendChild(d);
     });
   });
@@ -1274,10 +1280,28 @@ function openWriter(opt){
   $('wTrace').classList.toggle('hide', hideChar || CUR_MODE==='roma');
   drawGuide();
   $('wNext').classList.toggle('hide', !quiz.active);
+  // 自由練習模式：顯示「上一個／下一個」，可依序走過整張表；測驗模式則隱藏
+  var freeNav = (CUR_MODE==='free' && !quiz.active);
+  $('wPrev').classList.toggle('hide', !freeNav);
+  $('wFreeNext').classList.toggle('hide', !freeNav);
   $('writerMask').classList.remove('hide');
   if(CUR_MODE==='sound') setTimeout(function(){ speak(CUR_CH); }, 250);
 }
 function closeWriter(){ $('writerMask').classList.add('hide'); if(window.speechSynthesis) speechSynthesis.cancel(); }
+
+/* ---- 自由練習：在手寫視窗裡直接換上一個／下一個字（依 ALL 順序繞圈）---- */
+var freeIdx = -1;
+function openFreeAt(i){
+  if(!ALL.length) return;
+  freeIdx = (i % ALL.length + ALL.length) % ALL.length;  // 繞圈：到底回到開頭
+  var x = ALL[freeIdx];
+  var ch = (kanaMode==='hira') ? x.h : x.k;
+  speak(ch);
+  openWriter({ch:ch, roma:x.r, mode:'free'});
+}
+$('wPrev').onclick     = function(){ openFreeAt(freeIdx - 1); };
+$('wFreeNext').onclick = function(){ openFreeAt(freeIdx + 1); };
+
 $('wClose').onclick=function(){ quiz.active=false; closeWriter(); };
 $('writerMask').addEventListener('click', function(e){ if(e.target===$('writerMask')){ quiz.active=false; closeWriter(); } });
 $('wAgain').onclick=function(){ strokes=[]; redrawInk(); ovCv.style.opacity=0; $('wCard').classList.add('hide'); };
