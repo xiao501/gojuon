@@ -100,7 +100,7 @@ nav button.on{background:linear-gradient(90deg,var(--accent),var(--accent2));bor
 /* align-items:flex-start + 子層 margin:auto：內容比螢幕高時頂端仍可捲到（叉叉不會被推出畫面外） */
 .mask{position:fixed;inset:0;background:rgba(6,8,14,.82);z-index:50;display:flex;align-items:flex-start;padding:12px;overflow:auto}
 .modal{background:var(--bg2);border:1px solid var(--line);border-radius:18px;padding:18px;width:100%;max-width:820px;position:relative;margin:auto}
-.modal .close{position:absolute;top:10px;right:10px;z-index:4;background:rgba(15,17,23,.55);border:none;color:#fff;font-size:22px;cursor:pointer;line-height:1;width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center}
+.modal .close{position:fixed;top:14px;right:14px;z-index:60;background:rgba(15,17,23,.72);border:1px solid var(--line);color:#fff;font-size:22px;cursor:pointer;line-height:1;width:38px;height:38px;border-radius:50%;display:flex;align-items:center;justify-content:center}
 .wcols{display:flex;gap:18px;flex-wrap:wrap}
 .wleft{flex:0 0 auto;margin:0 auto;width:min(320px,80vw)}   /* 綁定到手寫板寬度，讓工具列在此寬度內換行 */
 .wright{flex:1;min-width:min(220px,100%)}
@@ -179,6 +179,7 @@ h3{margin:22px 0 8px;font-size:15px;font-weight:600;color:var(--accent)}
   <nav>
     <button data-tab="table" class="on">五十音表</button>
     <button data-tab="learn">學習</button>
+    <button data-tab="tips">小撇步</button>
     <button data-tab="quiz">測驗模式</button>
     <button data-tab="stats">統計</button>
     <button data-tab="record">紀錄</button>
@@ -219,6 +220,58 @@ h3{margin:22px 0 8px;font-size:15px;font-weight:600;color:var(--accent)}
         <b>片假名</b>則取自漢字的某個偏旁部首，字形較方正。下面列出每個假名的來源漢字與簡短演變說明。
       </div>
       <div class="learngrid" id="learnGrid"></div>
+    </section>
+
+    <!-- ---- TIPS（小撇步）---- -->
+    <section id="tab-tips" class="hide">
+      <h3>五個母音 ↔ 注音</h3>
+      <div class="note">母音記起來，整張表就好推。</div>
+      <div class="cards" style="grid-template-columns:repeat(5,1fr)">
+        <div class="stat"><div class="v">ㄚ</div><div class="l">あ / ア · a</div></div>
+        <div class="stat"><div class="v">ㄧ</div><div class="l">い / イ · i</div></div>
+        <div class="stat"><div class="v">ㄨ</div><div class="l">う / ウ · u</div></div>
+        <div class="stat"><div class="v">ㄝ</div><div class="l">え / エ · e</div></div>
+        <div class="stat"><div class="v">ㄛ</div><div class="l">お / オ · o</div></div>
+      </div>
+
+      <h3>子音行的規律</h3>
+      <div class="note" style="line-height:2">
+        每一行＝一個子音 ＋ あいうえお 五個母音：<br>
+        <b>か</b>行 k（ka ki ku ke ko）、<b>さ</b>行 s、<b>た</b>行 t、<b>な</b>行 n、<b>は</b>行 h、
+        <b>ま</b>行 m、<b>や</b>行 y、<b>ら</b>行 r、<b>わ</b>行 w，最後 <b>ん</b> = n。<br>
+        少數例外要注意讀音：し shi、ち chi、つ tsu、ふ fu。
+      </div>
+
+      <h3>容易搞混的字（成對記、比差異）</h3>
+      <div class="tscroll"><table class="hist">
+        <thead><tr><th>容易混淆</th><th>怎麼分</th></tr></thead>
+        <tbody>
+          <tr><td style="font-size:20px">あ / お</td><td>お 右邊多一條尾巴（多一撇）</td></tr>
+          <tr><td style="font-size:20px">い / り</td><td>り 兩撇比較長、往下勾</td></tr>
+          <tr><td style="font-size:20px">き / さ</td><td>き 比 さ 多一橫</td></tr>
+          <tr><td style="font-size:20px">ぬ / め</td><td>ぬ 尾巴打圈，め 沒有圈</td></tr>
+          <tr><td style="font-size:20px">ね / れ / わ</td><td>左邊都一樣，只差右邊收尾：ね打圈、れ往上、わ往內</td></tr>
+          <tr><td style="font-size:20px">は / ほ</td><td>ほ 比 は 多一橫</td></tr>
+          <tr><td style="font-size:20px">る / ろ</td><td>る 尾巴打圈，ろ 沒有圈</td></tr>
+          <tr><td style="font-size:20px">シ / ツ</td><td>シ 點在左、由下往上；ツ 點在上、由上往下（片假名）</td></tr>
+          <tr><td style="font-size:20px">ソ / ン</td><td>ソ 由上往下短撇；ン 由下往上勾（片假名）</td></tr>
+          <tr><td style="font-size:20px">ク / ケ</td><td>ケ 比 ク 多一撇（片假名）</td></tr>
+        </tbody>
+      </table></div>
+
+      <h3>幾個好記的諧音</h3>
+      <div class="note" style="line-height:2">
+        き＝鑰匙 <b>key</b>、く＝「哭」、し＝「西」、す＝「思」、そ＝閃電 Z、
+        ち＝反過來的 5、て＝手寫「て」、の＝一個大圈圈 no、ふ＝兩片小翅膀、ゆ＝像一條魚（注音 ㄩ）。
+      </div>
+
+      <h3>建議的學習順序</h3>
+      <div class="note" style="line-height:2">
+        1. 先背 <b>五母音</b> あいうえお。<br>
+        2. 再一行一行加子音：か→さ→た→な→は→ま→や→ら→わ→ん。<br>
+        3. 每個字<b>手寫幾次</b>（用五十音表點字），配上「💡 小撇步」的字源與記憶法。<br>
+        4. 每天 5～10 個字，用「測驗模式」驗收，別一次塞太多。
+      </div>
     </section>
 
     <!-- ---- QUIZ ---- -->
@@ -398,6 +451,12 @@ h3{margin:22px 0 8px;font-size:15px;font-weight:600;color:var(--accent)}
           <button class="chip" id="wPlay">🔊 發音</button>
           <button class="chip hide" id="wFreeNext">下一個 ▶</button>
         </div>
+        <button class="btn" id="wGrade" style="margin-top:10px">對照範本 · 存快照</button>
+        <div class="rowbtns hide" id="wTplRow" style="justify-content:center">
+          <button class="btn sm" id="wSaveTpl">存為範本 →</button>
+          <button class="chip" id="wSkipTpl">跳過</button>
+        </div>
+        <div class="msg" id="wMsg" style="text-align:center"></div>
         <div class="padtools" style="margin-top:6px">
           <label style="font-size:12px;color:var(--dim);display:flex;align-items:center;gap:6px">範本字型
             <select id="fontSel" class="chip" style="padding:6px 8px;cursor:pointer">
@@ -415,6 +474,11 @@ h3{margin:22px 0 8px;font-size:15px;font-weight:600;color:var(--accent)}
           <div style="color:var(--dim);font-size:13px;letter-spacing:2px" id="wRomaHint"></div>
           <button class="chip hide" id="wReveal" style="padding:4px 10px;font-size:12px">🙈 藏讀音</button>
         </div>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:6px">
+          <div class="note" id="wOrigin" style="margin:0"></div>
+          <button class="chip hide" id="wMnemoBtn" style="padding:4px 10px;font-size:12px">💡 小撇步</button>
+        </div>
+        <div class="scorecard hide" id="mnemoBox" style="margin-top:8px"></div>
 
         <div id="romaSection">
           <label>羅馬拼音</label>
@@ -424,13 +488,6 @@ h3{margin:22px 0 8px;font-size:15px;font-weight:600;color:var(--accent)}
           </div>
           <div class="msg" id="wRomaMsg" style="text-align:left"></div>
         </div>
-
-        <button class="btn" id="wGrade">對照範本 · 存快照</button>
-        <div class="rowbtns hide" id="wTplRow">
-          <button class="btn sm" id="wSaveTpl">存為範本 →</button>
-          <button class="chip" id="wSkipTpl">跳過</button>
-        </div>
-        <div class="msg" id="wMsg" style="text-align:left"></div>
 
         <div class="scorecard hide" id="wCard">
           <div id="wScoreRow" class="hide" style="display:flex;align-items:baseline;gap:10px">
@@ -924,7 +981,7 @@ document.querySelectorAll('nav button').forEach(function(b){
   b.onclick = function(){
     document.querySelectorAll('nav button').forEach(function(x){x.classList.remove('on');});
     b.classList.add('on');
-    ['table','learn','quiz','stats','record','share'].forEach(function(t){
+    ['table','learn','tips','quiz','stats','record','share'].forEach(function(t){
       $('tab-'+t).classList.toggle('hide', t!==b.dataset.tab);
     });
     if(b.dataset.tab==='learn') renderLearn();
@@ -987,6 +1044,65 @@ var ORIGIN = {
   'を':['遠','乎','平假名為「遠」草書；片假名取「乎」上部'],
   'ん':['无','尓','平假名為「无」草書；片假名取「尓」下部']
 };
+
+/* 記憶小撇步（自己撰寫，不照抄特定網站）：z=注音提示、m=形/音記憶法 */
+var MNEMO = {
+  'あ':{z:'ㄚ', m:'源自「安」草書，像十字打個圈；音同「啊」。'},
+  'い':{z:'ㄧ', m:'源自「以」，兩撇像並排兩豎「11」。'},
+  'う':{z:'ㄨ', m:'源自「宇」上半，像側臉低頭「嗚」。'},
+  'え':{z:'ㄝ', m:'源自「衣」，一橫加轉折，像在說「欸」。'},
+  'お':{z:'ㄛ', m:'源自「於」，和「あ」像但多一條尾巴；音「喔」。'},
+  'か':{z:'', m:'源自「加」，保留「力」加一撇；諧音「卡」。'},
+  'き':{z:'', m:'源自「幾」，形狀像一把鑰匙 key。'},
+  'く':{z:'', m:'源自「久」起筆，像鳥嘴「＜」；音「哭」。'},
+  'け':{z:'', m:'源自「計」，左邊像「い」再加一豎。'},
+  'こ':{z:'', m:'源自「己」，兩橫像「二」的手寫變形。'},
+  'さ':{z:'', m:'源自「左」，像「き」少一橫；諧音「撒」。'},
+  'し':{z:'', m:'源自「之」末筆一豎，像釣魚鉤；音近「西」。'},
+  'す':{z:'', m:'源自「寸」，一橫加打圈的鉤；音「思」。'},
+  'せ':{z:'', m:'源自「世」，就是手寫的「世」。'},
+  'そ':{z:'', m:'源自「曽」上部，像閃電「Z」；音「搜」。'},
+  'た':{z:'', m:'源自「太」，左半像「一＋七」；音「他」。'},
+  'ち':{z:'', m:'源自「知」，像反過來的「5」；音近「七」。'},
+  'つ':{z:'', m:'源自「川」的彎筆，像海浪或微笑。'},
+  'て':{z:'', m:'源自「天」，一橫拉下勾；就是手寫的「て」。'},
+  'と':{z:'', m:'源自「止」，一點加一撇勾；音「偷」。'},
+  'な':{z:'', m:'源自「奈」，像「た」再加打圈；音「拿」。'},
+  'に':{z:'', m:'源自「仁」，左豎加「こ」；音「你」。'},
+  'ぬ':{z:'', m:'源自「奴」，尾巴打圈；小心和「め」搞混。'},
+  'ね':{z:'', m:'源自「祢」，左豎＋打圈；和「れ・わ」左邊一樣。'},
+  'の':{z:'', m:'源自「乃」一撇彎，像一個大圈圈；音「no」。'},
+  'は':{z:'', m:'源自「波」，像「ほ」少一橫；音「哈」。'},
+  'ひ':{z:'', m:'源自「比」右半，像笑起來的側臉。'},
+  'ふ':{z:'', m:'源自「不」，像兩片小翅膀；音「夫」。'},
+  'へ':{z:'', m:'源自「部」，就是一個「＾」；音「黑」的輕聲。'},
+  'ほ':{z:'', m:'源自「保」，像「は」多一橫。'},
+  'ま':{z:'', m:'源自「末」，兩橫加打圈；音「馬」。'},
+  'み':{z:'', m:'源自「美」，像數字轉個彎；音「咪」。'},
+  'む':{z:'', m:'源自「武」，像牛臉加尾巴；音「木」。'},
+  'め':{z:'', m:'源自「女」，和「ぬ」像但沒有尾圈；音「妹」。'},
+  'も':{z:'', m:'源自「毛」，像魚鉤加兩橫；音「摸」。'},
+  'や':{z:'', m:'源自「也」，像有個叉；音「呀」。'},
+  'ゆ':{z:'ㄩ', m:'源自「由」，像一條魚；音同注音「ㄩ」。'},
+  'よ':{z:'', m:'源自「与」，像數字加一橫；音「唷」。'},
+  'ら':{z:'', m:'源自「良」，像「ち」加一點；音「拉」。'},
+  'り':{z:'', m:'源自「利」右旁，兩撇像一雙筷子；音「哩」。'},
+  'る':{z:'', m:'源自「留」，像「ろ」再打個圈；音「嚕」。'},
+  'れ':{z:'', m:'源自「礼」，左豎＋收尾往上；和「ね・わ」比一比。'},
+  'ろ':{z:'', m:'源自「呂」，像「る」但沒有圈；音「囉」。'},
+  'わ':{z:'', m:'源自「和」，左豎＋收尾；和「ね・れ」比一比；音「哇」。'},
+  'を':{z:'', m:'源自「遠」，像「わ」的變化，只當助詞用；音「喔」。'},
+  'ん':{z:'ㄣ', m:'源自「无」，像一個大勾；鼻音「ㄣ」。'}
+};
+// 取得某個假名（平或片）的字源＋記憶資訊
+function kanaInfo(ch){
+  var e=null; for(var i=0;i<ALL.length;i++){ if(ALL[i].h===ch||ALL[i].k===ch){ e=ALL[i]; break; } }
+  if(!e) return null;
+  var o=ORIGIN[e.h]||['','',''], mn=MNEMO[e.h]||{z:'',m:''};
+  var isKata=(e.k===ch);
+  return {hira:e.h, kata:e.k, roma:e.r, src:(isKata?o[1]:o[0]), evolve:o[2], mnemo:mn.m, zhuyin:mn.z};
+}
+
 var learnMode='hira';
 document.querySelectorAll('#segLearnKana button').forEach(function(b){
   b.onclick=function(){
@@ -1031,6 +1147,7 @@ function renderLearn(){
               '<div class="ltag">'+tag+'</div>';
       }
       html+='<div class="ldesc">'+desc+'</div>';
+      if(MNEMO[hira]) html+='<div class="ldesc" style="color:var(--good)">💡 '+MNEMO[hira].m+(MNEMO[hira].z? '（注音 '+MNEMO[hira].z+'）':'')+'</div>';
       // 發音按鈕：並列模式各給一顆（平/片），單一模式給一顆
       if(learnMode==='both'){
         html+='<div class="rowbtns" style="justify-content:center;margin-top:8px">'+
@@ -1503,6 +1620,10 @@ function openWriter(opt){
   $('wTrace').classList.toggle('hide', hideChar);           // 藏字模式沒有描紅
   // 三種手寫測驗都不需輸入羅馬拼音（拼音由「拼音測驗」負責），一律隱藏輸入框
   $('romaSection').classList.add('hide');
+  // 記憶提示：藏字模式(聽音/看羅馬拼音)作答前不顯示，避免洩題；其餘顯示字源＋小撇步
+  $('mnemoBox').classList.add('hide');
+  if(hideChar){ $('wOrigin').textContent=''; $('mnemoBox').innerHTML=''; $('wMnemoBtn').classList.add('hide'); }
+  else { fillMnemo(CUR_CH); $('wMnemoBtn').classList.remove('hide'); }
   // 建立範本模式：把「對照範本」換成「存為範本／跳過」
   var isTpl=(CUR_MODE==='template');
   $('wGrade').classList.toggle('hide', isTpl);
@@ -1555,6 +1676,19 @@ function updateReadingDisplay(){
   $('wReveal').textContent = hideReading ? '👁 看讀音' : '🙈 藏讀音';
 }
 $('wReveal').onclick = function(){ hideReading=!hideReading; updateReadingDisplay(); };
+
+/* 記憶提示：字源行 + 「💡 小撇步」彈出區塊 */
+function fillMnemo(ch){
+  var info=kanaInfo(ch);
+  if(!info){ $('wOrigin').textContent=''; $('mnemoBox').innerHTML=''; return; }
+  $('wOrigin').textContent = (info.src? '源自「'+info.src+'」':'') + (info.zhuyin? ' · 注音 '+info.zhuyin : '');
+  $('mnemoBox').innerHTML =
+    '<div style="font-size:15px;font-weight:600;margin-bottom:6px">💡 '+ch+'（'+info.roma+'）小撇步</div>'+
+    (info.zhuyin? '<div style="font-size:13px">注音對應：<b>'+info.zhuyin+'</b></div>':'')+
+    '<div style="font-size:13px;line-height:1.8;margin-top:4px"><b style="color:var(--accent2)">字源</b>：'+info.evolve+'</div>'+
+    '<div style="font-size:13px;line-height:1.8"><b style="color:var(--good)">記憶</b>：'+info.mnemo+'</div>';
+}
+$('wMnemoBtn').onclick=function(){ $('mnemoBox').classList.toggle('hide'); };
 
 /* 範本字型選擇：描紅範本與評分比對都用同一套字型 */
 (function(){
@@ -1679,6 +1813,8 @@ function quizRecord(score){
   quiz.scores[quiz.idx]=score;
   $('wKana').textContent=CUR_CH; $('wKana').style.color='';
   $('wRomaHint').textContent=CUR_ROMA;
+  $('wKana').style.fontFamily=FONT;
+  fillMnemo(CUR_CH); $('wMnemoBtn').classList.remove('hide');  // 作答後才揭曉字源/小撇步
   updateQuizHead();
 }
 function updateQuizHead(){
