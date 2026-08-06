@@ -255,7 +255,7 @@ h3{margin:22px 0 8px;font-size:15px;font-weight:600}
           <div class="stat"><div class="v" id="qzBest">—</div><div class="l">本輪最高分</div></div>
         </div>
         <div id="qzList"></div>
-        <div class="note">聽音寫字：只播放發音，你要寫出對應的假名並填入羅馬拼音。</div>
+        <div class="note">三種手寫測驗只差在「怎麼出題」：<b>聽音寫字</b>＝只聽發音；<b>看羅馬拼音寫字</b>＝看拼音；<b>看字寫字</b>＝看著範本照寫。作答都是「寫出假名」並評分，寫完會揭曉答案。（想練「看假名打拼音」請用上方「拼音測驗」）</div>
       </div>
 
       <!-- 拼音測驗：看假名→打羅馬拼音（純打字、不手寫） -->
@@ -395,6 +395,15 @@ h3{margin:22px 0 8px;font-size:15px;font-weight:600}
           <button class="chip" id="wPlay">🔊 發音</button>
           <button class="chip hide" id="wFreeNext">下一個 ▶</button>
         </div>
+        <div class="padtools" style="margin-top:6px">
+          <label style="font-size:12px;color:var(--dim);display:flex;align-items:center;gap:6px">範本字型
+            <select id="fontSel" class="chip" style="padding:6px 8px;cursor:pointer">
+              <option value="gothic">黑體 ゴシック</option>
+              <option value="kyokasho">教科書體</option>
+              <option value="mincho">明體 明朝</option>
+            </select>
+          </label>
+        </div>
       </div>
       <div class="wright">
         <div style="color:var(--dim);font-size:12px" id="wHint">請寫出這個字</div>
@@ -417,7 +426,12 @@ h3{margin:22px 0 8px;font-size:15px;font-weight:600}
         <div class="msg" id="wMsg" style="text-align:left"></div>
 
         <div class="scorecard hide" id="wCard">
-          <div id="wFeedback" style="font-size:15px;font-weight:600;margin-bottom:6px"></div>
+          <div id="wScoreRow" class="hide" style="display:flex;align-items:baseline;gap:10px">
+            <div class="scorenum" id="wScore">0</div>
+            <div id="wGrade2" style="font-size:15px;color:var(--dim)"></div>
+          </div>
+          <div class="bar hide" id="wBarBox"><i id="wBar" style="width:0%"></i></div>
+          <div id="wFeedback" style="font-size:15px;font-weight:600;margin:6px 0"></div>
           <div class="kv"><span>筆畫數 <b id="wStrokes">-</b></span><span id="wStrokeHint"></span></div>
           <div id="wTips" style="font-size:13px;margin-top:10px;line-height:1.7"></div>
           <div class="legend">
@@ -425,7 +439,7 @@ h3{margin:22px 0 8px;font-size:15px;font-weight:600}
             <span class="dot" style="background:#ff6b6b"></span>多出來/寫歪的筆跡
             <span class="dot" style="background:#ffc857"></span>還沒寫到的部分
           </div>
-          <div class="note" style="margin-top:8px">已存成快照，可到「紀錄 → 手寫快照」回顧進步。</div>
+          <div class="note hide" id="wSnapNote" style="margin-top:8px">已存成快照，可到「紀錄 → 手寫快照」回顧進步。</div>
           <div class="rowbtns">
             <button class="chip" id="wAgain">再寫一次</button>
             <button class="chip" id="wNext">下一個字 →</button>
@@ -1069,7 +1083,13 @@ var bgx=bgCv.getContext('2d'), inx=inkCv.getContext('2d'), ovx=ovCv.getContext('
 
 var CUR_CH='あ', CUR_ROMA='a', CUR_MODE='free', trace=true;
 var strokes=[], drawing=false, curStroke=null;
-var FONT='"Yu Gothic","Hiragino Kaku Gothic ProN","Noto Sans JP","MS Gothic","Meiryo",sans-serif';
+// 範本字型：不同字型對某些假名的收筆/勾法不同，讓使用者選習慣的，描紅與評分都用同一套
+var FONTS={
+  gothic:'"Yu Gothic","Hiragino Kaku Gothic ProN","Noto Sans JP","MS Gothic","Meiryo",sans-serif',
+  kyokasho:'"UD デジタル 教科書体 NK-R","UD Digi Kyokasho NK-R","Kyokasho","YuKyokasho","Yu Gothic",serif',
+  mincho:'"Yu Mincho","Hiragino Mincho ProN","Noto Serif JP","MS Mincho","YuMincho",serif'
+};
+var FONT = FONTS[localStorage.getItem('gojuon_font')||'gothic'] || FONTS.gothic;
 
 function drawGuide(){
   bgx.clearRect(0,0,PAD,PAD);
@@ -1321,11 +1341,24 @@ $('wGrade').onclick = function(){
   var bigDiff = (an.expected!=null && Math.abs(an.count-an.expected)>=2);
   $('wStrokeHint').textContent = bigDiff ? '（一般約 '+an.expected+' 畫）' : '';
 
-  var fb;
-  if(res.recall>=0.7 && res.precision>=0.7) fb='字形很接近範本了 👍';
-  else if(res.recall>=0.5) fb='有形狀了，再對照描紅修一下';
-  else fb='再對照範本描紅寫一次';
-  $('wFeedback').textContent = fb;
+  var isExam = quiz.active;
+  // 測驗：顯示分數與等第；自由練習(五十音表)：只給質化回饋，不給數字
+  $('wScoreRow').classList.toggle('hide', !isExam);
+  $('wBarBox').classList.toggle('hide', !isExam);
+  $('wSnapNote').classList.toggle('hide', isExam);
+  if(isExam){
+    $('wScore').textContent = res.score;
+    $('wScore').style.color = res.score>=70? 'var(--good)' : (res.score>=50? 'var(--warn)':'var(--bad)');
+    $('wGrade2').textContent = gradeText(res.score);
+    $('wBar').style.width = res.score+'%';
+    $('wFeedback').textContent = '';
+  } else {
+    var fb;
+    if(res.recall>=0.7 && res.precision>=0.7) fb='字形很接近範本了 👍';
+    else if(res.recall>=0.5) fb='有形狀了，再對照描紅修一下';
+    else fb='再對照範本描紅寫一次';
+    $('wFeedback').textContent = fb;
+  }
 
   var tips=[];
   if(res.guess && res.guess.ch !== CUR_CH && res.recall<0.7)
@@ -1338,7 +1371,7 @@ $('wGrade').onclick = function(){
   if(an.order==='check') tips.push('提醒：日文筆順一般「由上到下、由左到右」');
   $('wTips').innerHTML = tips.join('<br>');
 
-  // 存快照 + 記錄練習次數（不記分數）
+  // 存快照 + 記錄練習次數（練習或測驗都算練習量）
   pushSnap(CUR_CH);
   DATA.total++;
   var dk=new Date().toISOString().slice(0,10);
@@ -1348,7 +1381,7 @@ $('wGrade').onclick = function(){
   DATA.chars[CUR_CH]=st;
   persist(); refreshHeader();
 
-  if(quiz.active) quizRecord(res.score);
+  if(isExam) quizRecord(res.score);
 };
 function msgWrite(t){ var e=$('wMsg'); msg(e,t,'err'); setTimeout(function(){ if(e.textContent===t) msg(e,''); },2200); }
 
@@ -1376,21 +1409,27 @@ function openWriter(opt){
   CUR_CH=opt.ch; CUR_ROMA=opt.roma; CUR_MODE=opt.mode||'free';
   strokes=[]; redrawInk(); ovCv.style.opacity=0;
   $('wCard').classList.add('hide');
-  $('wRoma').value=''; msg($('wRomaMsg'),''); msg($('wMsg'),'');
-  var hideChar = (CUR_MODE==='sound');
+  msg($('wMsg'),'');
+  // 聽音寫字／看羅馬拼音寫字：都要「藏住假名」，作答後才揭曉（避免公布答案）
+  var hideChar = (CUR_MODE==='sound' || CUR_MODE==='roma');
   $('wKana').textContent = hideChar ? '？' : CUR_CH;
   $('wKana').style.color = hideChar ? 'var(--dim)' : '';
   $('wHint').textContent = CUR_MODE==='sound' ? '聽發音，寫出這個假名' :
-                           CUR_MODE==='roma'  ? '看羅馬拼音，寫出對應假名' : '請照著寫一次';
+                           CUR_MODE==='roma'  ? '看下面的羅馬拼音，寫出對應假名' :
+                           CUR_MODE==='see'   ? '照著上面的字寫一次' : '請照著寫一次';
   if(CUR_MODE==='free'){
-    updateReadingDisplay();     // 依「藏讀音」狀態顯示
+    updateReadingDisplay();                          // 依「藏讀音」狀態顯示
+  } else if(CUR_MODE==='roma'){
+    $('wRomaHint').textContent = '「'+CUR_ROMA+'」';   // 羅馬拼音就是題目
+  } else if(CUR_MODE==='sound'){
+    $('wRomaHint').textContent = '（作答後揭曉）';
   } else {
-    $('wRomaHint').textContent = (CUR_MODE==='roma') ? '「'+CUR_ROMA+'」' : (hideChar? '（作答後揭曉）' : CUR_ROMA);
+    $('wRomaHint').textContent = CUR_ROMA;            // 看字寫字：直接顯示讀音
   }
   $('wReveal').classList.toggle('hide', CUR_MODE!=='free');  // 只有自由練習才有藏讀音
-  $('wTrace').classList.toggle('hide', hideChar || CUR_MODE==='roma');
-  // 自由練習（從五十音表點字）只練手寫、看字形回饋，不需要輸入羅馬拼音
-  $('romaSection').classList.toggle('hide', CUR_MODE==='free');
+  $('wTrace').classList.toggle('hide', hideChar);           // 藏字模式沒有描紅
+  // 三種手寫測驗都不需輸入羅馬拼音（拼音由「拼音測驗」負責），一律隱藏輸入框
+  $('romaSection').classList.add('hide');
   drawGuide();
   $('wNext').classList.toggle('hide', !quiz.active);
   // 自由練習模式：顯示「上一個／下一個」，可依序走過整張表；測驗模式則隱藏
@@ -1424,6 +1463,18 @@ function updateReadingDisplay(){
   $('wReveal').textContent = hideReading ? '👁 看讀音' : '🙈 藏讀音';
 }
 $('wReveal').onclick = function(){ hideReading=!hideReading; updateReadingDisplay(); };
+
+/* 範本字型選擇：描紅範本與評分比對都用同一套字型 */
+(function(){
+  var sel=$('fontSel'); if(!sel) return;
+  sel.value = localStorage.getItem('gojuon_font')||'gothic';
+  sel.onchange=function(){
+    localStorage.setItem('gojuon_font', sel.value);
+    FONT = FONTS[sel.value] || FONTS.gothic;
+    RECOG = null;   // 換字型 → 重建辨識器（比對基準跟著換）
+    if(!$('writerMask').classList.contains('hide')) drawGuide();  // 視窗開著就即時重繪範本
+  };
+})();
 
 /* ---- B：手機在手寫視窗左右滑動換字（起點在手寫板上時當作畫畫，不換字）---- */
 (function(){
@@ -1524,7 +1575,7 @@ function updateQuizHead(){
 function renderQuizSummary(){
   var s=quiz.scores.filter(function(x){return typeof x==='number';});
   var avg = s.length? Math.round(s.reduce(function(a,b){return a+b;},0)/s.length):0;
-  var html='<div class="stat" style="margin-top:14px"><b>本輪完成！</b> 平均 '+avg+' 分，羅馬拼音答對 '+quiz.romaRight+' 題<br><br>';
+  var html='<div class="stat" style="margin-top:14px"><b>本輪完成！</b> 平均 '+avg+' 分 · 共 '+quiz.list.length+' 題<br><br>';
   html+='<table class="hist"><thead><tr><th>假名</th><th>羅馬拼音</th><th>分數</th></tr></thead><tbody>';
   quiz.list.forEach(function(q,i){
     var sc = typeof quiz.scores[i]==='number'? quiz.scores[i] : '—';
