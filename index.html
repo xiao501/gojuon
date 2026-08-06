@@ -177,7 +177,7 @@ h3{margin:22px 0 8px;font-size:15px;font-weight:600}
   <nav>
     <button data-tab="table" class="on">五十音表</button>
     <button data-tab="learn">學習</button>
-    <button data-tab="quiz">練習模式</button>
+    <button data-tab="quiz">測驗模式</button>
     <button data-tab="stats">統計</button>
     <button data-tab="record">紀錄</button>
     <button data-tab="share">分享 QR</button>
@@ -1060,13 +1060,22 @@ function buildGrid(){
     });
   });
 }
+var playAllTimer=null, playingAll=false;
+function stopPlayAll(){
+  playingAll=false;
+  if(playAllTimer){ clearTimeout(playAllTimer); playAllTimer=null; }
+  if(window.speechSynthesis) speechSynthesis.cancel();
+  $('btnPlayAll').textContent='▶ 依序朗讀整表';
+}
 $('btnPlayAll').onclick = function(){
+  if(playingAll){ stopPlayAll(); return; }   // 再按一次＝停止
   var list = ALL.map(function(x){ return kanaMode==='hira'? x.h : x.k; });
-  var i=0;
+  var i=0; playingAll=true; $('btnPlayAll').textContent='⏸ 停止朗讀';
   (function step(){
-    if(i>=list.length) return;
+    if(!playingAll) return;
+    if(i>=list.length){ stopPlayAll(); return; }
     speak(list[i++]);
-    setTimeout(step, 900);
+    playAllTimer=setTimeout(step, 900);
   })();
 };
 
@@ -1103,7 +1112,7 @@ function drawGuide(){
   bgx.stroke(); bgx.setLineDash([]);
   if(trace && CUR_MODE!=='sound' && CUR_MODE!=='roma'){
     bgx.save();
-    bgx.fillStyle='rgba(120,135,190,.20)';
+    bgx.fillStyle='rgba(120,135,190,.30)';
     paintGlyph(bgx, CUR_CH, PAD);
     bgx.restore();
   }
@@ -1379,6 +1388,7 @@ $('wGrade').onclick = function(){
   var st = DATA.chars[CUR_CH] || {n:0,sum:0,best:0};
   st.n++;
   DATA.chars[CUR_CH]=st;
+  freeCounted=true;   // 已計入，避免離開此字時 autoCountFree 重複計
   persist(); refreshHeader();
 
   if(isExam) quizRecord(res.score);
@@ -1407,6 +1417,7 @@ function checkRoma(){
    ===================================================================== */
 function openWriter(opt){
   CUR_CH=opt.ch; CUR_ROMA=opt.roma; CUR_MODE=opt.mode||'free';
+  freeCounted=false;                 // 這個字這次還沒計入次數
   strokes=[]; redrawInk(); ovCv.style.opacity=0;
   $('wCard').classList.add('hide');
   msg($('wMsg'),'');
@@ -1414,6 +1425,8 @@ function openWriter(opt){
   var hideChar = (CUR_MODE==='sound' || CUR_MODE==='roma');
   $('wKana').textContent = hideChar ? '？' : CUR_CH;
   $('wKana').style.color = hideChar ? 'var(--dim)' : '';
+  $('wKana').style.fontFamily = hideChar ? '' : FONT;   // 大假名也套用選定的範本字型
+  $('wRomaHint').style.fontFamily='';
   $('wHint').textContent = CUR_MODE==='sound' ? '聽發音，寫出這個假名' :
                            CUR_MODE==='roma'  ? '看下面的羅馬拼音，寫出對應假名' :
                            CUR_MODE==='see'   ? '照著上面的字寫一次' : '請照著寫一次';
@@ -1444,8 +1457,23 @@ function closeWriter(){ $('writerMask').classList.add('hide'); if(window.speechS
 
 /* ---- 自由練習：在手寫視窗裡直接換上一個／下一個字（依 ALL 順序繞圈）---- */
 var freeIdx = -1;
+var freeCounted = false;   // 目前這個字（自由練習）是否已計入次數
+function strokesHaveContent(){ var n=0; strokes.forEach(function(s){ n+=s.length; }); return n>=8; }
+// 自由練習離開一個字時：若有寫且還沒計過，就自動計入次數＋存快照（修正「按下一個漏算」）
+function autoCountFree(){
+  if(CUR_MODE!=='free' || quiz.active || freeCounted || !DATA) return;
+  if(!strokesHaveContent()) return;
+  pushSnap(CUR_CH);
+  DATA.total++;
+  var dk=new Date().toISOString().slice(0,10);
+  DATA.days[dk]=(DATA.days[dk]||0)+1;
+  var st=DATA.chars[CUR_CH]||{n:0,sum:0,best:0}; st.n++; DATA.chars[CUR_CH]=st;
+  freeCounted=true;
+  persist(); refreshHeader();
+}
 function openFreeAt(i){
   if(!ALL.length) return;
+  autoCountFree();                                       // 換字前先把目前這個字的練習計入
   freeIdx = (i % ALL.length + ALL.length) % ALL.length;  // 繞圈：到底回到開頭
   var x = ALL[freeIdx];
   var ch = (kanaMode==='hira') ? x.h : x.k;
@@ -1472,7 +1500,10 @@ $('wReveal').onclick = function(){ hideReading=!hideReading; updateReadingDispla
     localStorage.setItem('gojuon_font', sel.value);
     FONT = FONTS[sel.value] || FONTS.gothic;
     RECOG = null;   // 換字型 → 重建辨識器（比對基準跟著換）
-    if(!$('writerMask').classList.contains('hide')) drawGuide();  // 視窗開著就即時重繪範本
+    if(!$('writerMask').classList.contains('hide')){
+      drawGuide();                                   // 即時重繪描紅範本
+      if($('wKana').textContent!=='？') $('wKana').style.fontFamily=FONT;  // 大假名也即時換
+    }
   };
 })();
 
@@ -1490,10 +1521,10 @@ $('wReveal').onclick = function(){ hideReading=!hideReading; updateReadingDispla
   }, {passive:true});
 })();
 
-$('wClose').onclick=function(){ quiz.active=false; closeWriter(); };
-$('writerMask').addEventListener('click', function(e){ if(e.target===$('writerMask')){ quiz.active=false; closeWriter(); } });
+$('wClose').onclick=function(){ autoCountFree(); quiz.active=false; closeWriter(); };
+$('writerMask').addEventListener('click', function(e){ if(e.target===$('writerMask')){ autoCountFree(); quiz.active=false; closeWriter(); } });
 $('wAgain').onclick=function(){ strokes=[]; redrawInk(); ovCv.style.opacity=0; $('wCard').classList.add('hide'); };
-document.addEventListener('keydown', function(e){ if(e.key==='Escape' && !$('writerMask').classList.contains('hide')){ quiz.active=false; closeWriter(); } });
+document.addEventListener('keydown', function(e){ if(e.key==='Escape' && !$('writerMask').classList.contains('hide')){ autoCountFree(); quiz.active=false; closeWriter(); } });
 
 /* =====================================================================
    Quiz
@@ -1714,7 +1745,7 @@ function renderRecords(){
   var pcts=qs.map(function(q){return typeof q.pct==='number'?q.pct:null;}).filter(function(x){return x!=null;});
   $('rcAvg').textContent = pcts.length? Math.round(pcts.reduce(function(a,b){return a+b;},0)/pcts.length)+'%' : '—';
   var host=$('quizHistory');
-  if(!qs.length){ host.innerHTML='<div class="note">還沒有測驗紀錄，去「練習模式」跑一輪吧。</div>'; return; }
+  if(!qs.length){ host.innerHTML='<div class="note">還沒有測驗紀錄，去「測驗模式」跑一輪吧。</div>'; return; }
   host.innerHTML = qs.slice().reverse().map(function(q){
     var kindTxt = q.kind==='type'? '拼音測驗' : '手寫測驗';
     var meta = (KANA_LABEL[q.kana]||q.kana||'') + (q.mode? ' · '+(MODE_LABEL[q.mode]||q.mode):'');
