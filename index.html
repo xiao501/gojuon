@@ -394,7 +394,10 @@ h3{margin:22px 0 8px;font-size:15px;font-weight:600;color:var(--accent)}
       </div>
 
       <div id="recSnap" class="hide">
-        <div class="note">每次手寫都會存一張快照（筆跡向量，很省空間）。點快照可放大對照。</div>
+        <div class="rowbtns" style="align-items:center">
+          <span class="note" style="flex:1">手寫時按「💾 存快照」才會留存（筆跡向量，很省空間，上限 120 張）。</span>
+          <button class="chip" id="btnClearSnaps">清除全部快照</button>
+        </div>
         <div class="learngrid" id="snapGrid" style="margin-top:12px"></div>
       </div>
     </section>
@@ -451,7 +454,10 @@ h3{margin:22px 0 8px;font-size:15px;font-weight:600;color:var(--accent)}
           <button class="chip" id="wPlay">🔊 發音</button>
           <button class="chip hide" id="wFreeNext">下一個 ▶</button>
         </div>
-        <button class="btn" id="wGrade" style="margin-top:10px">對照範本 · 存快照</button>
+        <div class="rowbtns" id="wActRow" style="justify-content:center;margin-top:10px">
+          <button class="btn sm" id="wGrade">對照範本</button>
+          <button class="chip" id="wSnap">💾 存快照</button>
+        </div>
         <div class="rowbtns hide" id="wTplRow" style="justify-content:center">
           <button class="btn sm" id="wSaveTpl">存為範本 →</button>
           <button class="chip" id="wSkipTpl">跳過</button>
@@ -503,7 +509,7 @@ h3{margin:22px 0 8px;font-size:15px;font-weight:600;color:var(--accent)}
             <span class="dot" style="background:#ff6b6b"></span>多出來/寫歪的筆跡
             <span class="dot" style="background:#ffc857"></span>還沒寫到的部分
           </div>
-          <div class="note hide" id="wSnapNote" style="margin-top:8px">已存成快照，可到「紀錄 → 手寫快照」回顧進步。</div>
+          <div class="note hide" id="wSnapNote" style="margin-top:8px">想留存這次手寫，按上面的「💾 存快照」，可到「紀錄 → 手寫快照」回顧。</div>
           <div class="rowbtns">
             <button class="chip" id="wAgain">再寫一次</button>
             <button class="chip" id="wNext">下一個字 →</button>
@@ -1556,8 +1562,7 @@ $('wGrade').onclick = function(){
   }
   $('wTips').innerHTML = tips.join('<br>');
 
-  // 存快照 + 記錄練習次數（練習或測驗都算練習量）
-  pushSnap(CUR_CH);
+  // 記錄練習次數（快照改成手動，由「💾 存快照」按鈕負責）
   DATA.total++;
   var dk=new Date().toISOString().slice(0,10);
   DATA.days[dk]=(DATA.days[dk]||0)+1;
@@ -1570,6 +1575,13 @@ $('wGrade').onclick = function(){
   if(isExam) quizRecord(res.score);
 };
 function msgWrite(t){ var e=$('wMsg'); msg(e,t,'err'); setTimeout(function(){ if(e.textContent===t) msg(e,''); },2200); }
+// 手動存快照（和「對照範本」分開；不評分、不重複計次）
+$('wSnap').onclick=function(){
+  if(!strokesHaveContent()){ msgWrite('先寫一次再存快照'); return; }
+  pushSnap(CUR_CH); persist();
+  msg($('wMsg'),'已存快照 ✓','ok');
+  setTimeout(function(){ if($('wMsg').textContent==='已存快照 ✓') msg($('wMsg'),''); }, 1600);
+};
 
 /* ---- romaji check ---- */
 $('wRomaChk').onclick = checkRoma;
@@ -1626,7 +1638,7 @@ function openWriter(opt){
   else { fillMnemo(CUR_CH); $('wMnemoBtn').classList.remove('hide'); }
   // 建立範本模式：把「對照範本」換成「存為範本／跳過」
   var isTpl=(CUR_MODE==='template');
-  $('wGrade').classList.toggle('hide', isTpl);
+  $('wActRow').classList.toggle('hide', isTpl);
   $('wTplRow').classList.toggle('hide', !isTpl);
   drawGuide();
   $('wNext').classList.toggle('hide', !quiz.active);
@@ -1644,11 +1656,10 @@ function closeWriter(){ $('writerMask').classList.add('hide'); if(window.speechS
 var freeIdx = -1;
 var freeCounted = false;   // 目前這個字（自由練習）是否已計入次數
 function strokesHaveContent(){ var n=0; strokes.forEach(function(s){ n+=s.length; }); return n>=8; }
-// 自由練習離開一個字時：若有寫且還沒計過，就自動計入次數＋存快照（修正「按下一個漏算」）
+// 自由練習離開一個字時：若有寫且還沒計過，就自動計入次數（快照改手動，這裡不存）
 function autoCountFree(){
   if(CUR_MODE!=='free' || quiz.active || freeCounted || !DATA) return;
   if(!strokesHaveContent()) return;
-  pushSnap(CUR_CH);
   DATA.total++;
   var dk=new Date().toISOString().slice(0,10);
   DATA.days[dk]=(DATA.days[dk]||0)+1;
@@ -1995,9 +2006,21 @@ function renderSnaps(){
     d.appendChild(cv); drawSnap(cv, sn);
     var cap=document.createElement('div'); cap.className='lr';
     cap.innerHTML='<b style="font-size:16px;color:var(--fg)">'+sn.ch+'</b> · '+fmtTime(sn.t);
-    d.appendChild(cap); g.appendChild(d);
+    d.appendChild(cap);
+    var del=document.createElement('button'); del.className='chip'; del.textContent='刪除';
+    del.style.cssText='margin-top:6px;padding:4px 10px;font-size:12px';
+    del.onclick=function(){
+      var i=DATA.snaps.indexOf(sn); if(i>=0) DATA.snaps.splice(i,1);
+      persist(); renderSnaps();
+    };
+    d.appendChild(del); g.appendChild(d);
   });
 }
+$('btnClearSnaps').onclick=function(){
+  if(!DATA.snaps.length) return;
+  if(!confirm('確定要清除全部 '+DATA.snaps.length+' 張手寫快照嗎？（不影響練習次數與測驗紀錄）')) return;
+  DATA.snaps=[]; persist(); renderSnaps();
+};
 $('btnExport').onclick=function(){
   var blob=new Blob([JSON.stringify({user:CUR,data:DATA},null,2)],{type:'application/json'});
   var a=document.createElement('a'); a.href=URL.createObjectURL(blob);
