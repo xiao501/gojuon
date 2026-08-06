@@ -2130,6 +2130,16 @@ drawGuide();
 if('serviceWorker' in navigator && (location.protocol==='https:' || location.hostname==='localhost' || location.hostname==='127.0.0.1')){
   navigator.serviceWorker.register('sw.js').catch(function(){});
 }
+
+/* GoatCounter 訪問統計：只在 GitHub Pages(github.io) 計數，家用 LAN 練習不灌水。
+   面板：https://laura.goatcounter.com  */
+if(location.hostname.indexOf('github.io') >= 0){
+  var gc=document.createElement('script');
+  gc.async=true;
+  gc.setAttribute('data-goatcounter','https://laura.goatcounter.com/count');
+  gc.src='//gc.zgo.at/count.js';
+  document.head.appendChild(gc);
+}
 </script>
 </body>
 </html>
