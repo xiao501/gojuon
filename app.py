@@ -59,6 +59,14 @@ def init_db():
             updated_at  TEXT NOT NULL
         )"""
     )
+    # 筆順範本：全體共用（老師建立一次），每個假名一筆
+    conn.execute(
+        """CREATE TABLE IF NOT EXISTS templates (
+            kana        TEXT PRIMARY KEY,
+            strokes     TEXT NOT NULL,       -- 筆跡向量 JSON（含筆順）
+            updated_at  TEXT NOT NULL
+        )"""
+    )
     conn.commit()
     conn.close()
 
@@ -158,6 +166,35 @@ def save():
             "INSERT INTO users (username, pass, record, updated_at) VALUES (?, ?, ?, ?)",
             (u, "", json.dumps(rec, ensure_ascii=False), now()),
         )
+    conn.commit()
+    conn.close()
+    return jsonify({"ok": True})
+
+
+# ─────────────────────────────────────────
+# API：筆順範本（全體共用）
+# ─────────────────────────────────────────
+@app.route("/api/templates", methods=["GET"])
+def get_templates():
+    conn = get_db()
+    rows = conn.execute("SELECT kana, strokes FROM templates").fetchall()
+    conn.close()
+    return jsonify({r["kana"]: json.loads(r["strokes"]) for r in rows})
+
+
+@app.route("/api/templates", methods=["POST"])
+def save_template():
+    d = request.get_json(force=True, silent=True) or {}
+    kana = (d.get("kana") or "").strip()
+    strokes = d.get("strokes")
+    if not kana or not isinstance(strokes, list):
+        return jsonify({"ok": False, "error": "資料格式錯誤"})
+    conn = get_db()
+    conn.execute(
+        """INSERT INTO templates (kana, strokes, updated_at) VALUES (?, ?, ?)
+           ON CONFLICT(kana) DO UPDATE SET strokes=excluded.strokes, updated_at=excluded.updated_at""",
+        (kana, json.dumps(strokes, ensure_ascii=False), now()),
+    )
     conn.commit()
     conn.close()
     return jsonify({"ok": True})

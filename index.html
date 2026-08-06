@@ -195,6 +195,7 @@ h3{margin:22px 0 8px;font-size:15px;font-weight:600;color:var(--accent)}
           <button data-k="kata">片假名</button>
         </div>
         <button class="chip" id="btnPlayAll">▶ 依序朗讀整表</button>
+        <button class="chip" id="btnBuildTpl">🖊 建立筆順範本</button>
         <span class="note">點任一個字 → 播放發音，然後手寫一次</span>
       </div>
       <div class="grid" id="kanaGrid"></div>
@@ -425,6 +426,10 @@ h3{margin:22px 0 8px;font-size:15px;font-weight:600;color:var(--accent)}
         </div>
 
         <button class="btn" id="wGrade">對照範本 · 存快照</button>
+        <div class="rowbtns hide" id="wTplRow">
+          <button class="btn sm" id="wSaveTpl">存為範本 →</button>
+          <button class="chip" id="wSkipTpl">跳過</button>
+        </div>
         <div class="msg" id="wMsg" style="text-align:left"></div>
 
         <div class="scorecard hide" id="wCard">
@@ -809,6 +814,51 @@ function pushQuiz(entry){
   if(DATA.quizzes.length>100) DATA.quizzes=DATA.quizzes.slice(-100);
 }
 
+/* ---- 筆順範本（全體共用；後端存 templates 表，靜態模式存 localStorage）---- */
+var TEMPLATES={};
+function loadTemplates(){
+  if(BACKEND){
+    fetch('api/templates').then(function(r){return r.json();})
+      .then(function(j){ TEMPLATES=j||{}; try{ buildGrid(); }catch(e){} }).catch(function(){});
+  } else {
+    try{ TEMPLATES=JSON.parse(localStorage.getItem('gojuon_templates_v1')||'{}'); }catch(e){ TEMPLATES={}; }
+  }
+}
+function saveTemplate(kana){
+  var s=compactStrokes();
+  TEMPLATES[kana]=s;
+  if(BACKEND){
+    fetch('api/templates',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({kana:kana, strokes:s})}).catch(function(){});
+  } else {
+    localStorage.setItem('gojuon_templates_v1', JSON.stringify(TEMPLATES));
+  }
+}
+// 一筆的方向（起點→終點角度）；用角度比對，天生不受大小/位置影響
+function _strokeDir(st){
+  if(!st || st.length<2) return null;
+  var a=st[0], b=st[st.length-1];
+  var ax=(a.x!=null)?a.x:a[0], ay=(a.y!=null)?a.y:a[1];
+  var bx=(b.x!=null)?b.x:b[0], by=(b.y!=null)?b.y:b[1];
+  if(Math.abs(bx-ax)<3 && Math.abs(by-ay)<3) return null;   // 幾乎是點，方向無意義
+  return Math.atan2(by-ay, bx-ax);
+}
+function _angDiff(a,b){ var d=Math.abs(a-b)%(2*Math.PI); return d>Math.PI? 2*Math.PI-d : d; }
+// 寬鬆比對：把「你的第 i 筆」對上「範本的第 i 筆」，比筆數與各筆方向
+function compareOrder(ch){
+  var t=TEMPLATES[ch]; if(!t || !t.length) return null;
+  var un=strokes.length, tn=t.length, msgs=[], ok=true;
+  if(un!==tn){ ok=false; msgs.push('筆數：你寫了 '+un+' 筆，範本是 '+tn+' 筆'); }
+  var m=Math.min(un,tn), bad=[];
+  for(var i=0;i<m;i++){
+    var du=_strokeDir(strokes[i]), dt=_strokeDir(t[i]);
+    if(du==null||dt==null) continue;
+    if(_angDiff(du,dt) > Math.PI*0.35) bad.push(i+1);        // >63°：方向明顯不同（可能順序不對）
+  }
+  if(bad.length){ ok=false; msgs.push('第 '+bad.join('、')+' 筆方向和範本不同（可能筆順不一樣）'); }
+  return {ok:ok, msgs:msgs};
+}
+
 /* =====================================================================
    Login
    ===================================================================== */
@@ -851,7 +901,7 @@ function enter(u, rec){
   $('login').classList.add('hide');
   $('app').classList.remove('hide');
   $('hdUser').textContent='👤 '+u;
-  buildGrid(); refreshHeader(); renderStats(); initShare();
+  buildGrid(); refreshHeader(); renderStats(); initShare(); loadTemplates();
   setTimeout(function(){ try{ if(!RECOG) buildRecog(); }catch(e){} }, 800); // warm up recogniser
 }
 $('btnLogout').onclick = function(){
@@ -1380,6 +1430,13 @@ $('wGrade').onclick = function(){
   else if(res.precision < 0.6) tips.push('有多餘或偏離的筆畫（紅色部分）');
   if(bigDiff) tips.push('筆畫數和範本差比較多，注意每一筆的分段');
   if(an.order==='check') tips.push('提醒：日文筆順一般「由上到下、由左到右」');
+  // 若這個字有筆順範本，加上筆順比對（寬鬆提示）
+  var ord = compareOrder(CUR_CH);
+  if(ord){
+    if(ord.ok) tips.push('<span style="color:var(--good)">🖊 筆順看起來和範本一致 ✓</span>');
+    else ord.msgs.forEach(function(mm){ tips.push('<span style="color:var(--warn)">🖊 '+mm+'</span>'); });
+    tips.push('<span style="color:var(--dim);font-size:12px">＊筆順以你建立的範本為準，各教材／字型可能不同，僅供參考</span>');
+  }
   $('wTips').innerHTML = tips.join('<br>');
 
   // 存快照 + 記錄練習次數（練習或測驗都算練習量）
@@ -1431,7 +1488,8 @@ function openWriter(opt){
   $('wRomaHint').style.fontFamily='';
   $('wHint').textContent = CUR_MODE==='sound' ? '聽發音，寫出這個假名' :
                            CUR_MODE==='roma'  ? '看下面的羅馬拼音，寫出對應假名' :
-                           CUR_MODE==='see'   ? '照著上面的字寫一次' : '請照著寫一次';
+                           CUR_MODE==='see'   ? '照著上面的字寫一次' :
+                           CUR_MODE==='template' ? '照正確筆順寫一次，再存為範本' : '請照著寫一次';
   if(CUR_MODE==='free'){
     updateReadingDisplay();                          // 依「藏讀音」狀態顯示
   } else if(CUR_MODE==='roma'){
@@ -1445,6 +1503,10 @@ function openWriter(opt){
   $('wTrace').classList.toggle('hide', hideChar);           // 藏字模式沒有描紅
   // 三種手寫測驗都不需輸入羅馬拼音（拼音由「拼音測驗」負責），一律隱藏輸入框
   $('romaSection').classList.add('hide');
+  // 建立範本模式：把「對照範本」換成「存為範本／跳過」
+  var isTpl=(CUR_MODE==='template');
+  $('wGrade').classList.toggle('hide', isTpl);
+  $('wTplRow').classList.toggle('hide', !isTpl);
   drawGuide();
   $('wNext').classList.toggle('hide', !quiz.active);
   // 自由練習模式：顯示「上一個／下一個」，可依序走過整張表；測驗模式則隱藏
@@ -1523,10 +1585,30 @@ $('wReveal').onclick = function(){ hideReading=!hideReading; updateReadingDispla
   }, {passive:true});
 })();
 
-$('wClose').onclick=function(){ autoCountFree(); quiz.active=false; closeWriter(); };
-$('writerMask').addEventListener('click', function(e){ if(e.target===$('writerMask')){ autoCountFree(); quiz.active=false; closeWriter(); } });
+/* ---- 建立筆順範本：依序把每個平假名照正確順序寫一次，存成範本 ---- */
+var tpl={active:false, list:[], idx:0};
+$('btnBuildTpl').onclick=function(){
+  tpl.list = ALL.map(function(x){ return {ch:x.h, roma:x.r}; });   // 第一版：平假名 46
+  tpl.idx=0; tpl.active=true;
+  openTpl();
+};
+function openTpl(){
+  if(tpl.idx>=tpl.list.length){ tpl.active=false; closeWriter(); alert('平假名筆順範本建立完成！之後手寫評分會多出筆順提示。'); buildGrid(); return; }
+  var q=tpl.list[tpl.idx];
+  openWriter({ch:q.ch, roma:q.roma, mode:'template'});
+  $('wHint').textContent='照正確筆順寫一次（範本 '+(tpl.idx+1)+'/'+tpl.list.length+'）';
+}
+$('wSaveTpl').onclick=function(){
+  if(strokes.length===0){ msgWrite('先照筆順寫一次再存'); return; }
+  saveTemplate(CUR_CH);
+  tpl.idx++; openTpl();
+};
+$('wSkipTpl').onclick=function(){ tpl.idx++; openTpl(); };
+
+$('wClose').onclick=function(){ autoCountFree(); quiz.active=false; tpl.active=false; closeWriter(); };
+$('writerMask').addEventListener('click', function(e){ if(e.target===$('writerMask')){ autoCountFree(); quiz.active=false; tpl.active=false; closeWriter(); } });
 $('wAgain').onclick=function(){ strokes=[]; redrawInk(); ovCv.style.opacity=0; $('wCard').classList.add('hide'); };
-document.addEventListener('keydown', function(e){ if(e.key==='Escape' && !$('writerMask').classList.contains('hide')){ autoCountFree(); quiz.active=false; closeWriter(); } });
+document.addEventListener('keydown', function(e){ if(e.key==='Escape' && !$('writerMask').classList.contains('hide')){ autoCountFree(); quiz.active=false; tpl.active=false; closeWriter(); } });
 
 /* =====================================================================
    Quiz
