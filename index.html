@@ -224,6 +224,14 @@ h3{margin:22px 0 8px;font-size:15px;font-weight:600;color:var(--accent)}
 
     <!-- ---- TIPS（小撇步）---- -->
     <section id="tab-tips" class="hide">
+      <h3>平假名 · 看字聽音 · 速記法</h3>
+      <div class="note">不用急著寫，點 🔊 聽發音、看速記法先記起來。</div>
+      <div class="learngrid" id="tipsHira" style="margin-top:10px"></div>
+
+      <h3>片假名 · 看字聽音</h3>
+      <div class="note">片假名的速記法整理中，之後會補上。先點 🔊 熟悉發音。</div>
+      <div class="learngrid" id="tipsKata" style="margin-top:10px"></div>
+
       <h3>五個母音 ↔ 注音</h3>
       <div class="note">母音記起來，整張表就好推。</div>
       <div class="cards" style="grid-template-columns:repeat(5,1fr)">
@@ -992,6 +1000,7 @@ document.querySelectorAll('nav button').forEach(function(b){
     });
     if(b.dataset.tab==='learn') renderLearn();
     if(b.dataset.tab==='stats') renderStats();
+    if(b.dataset.tab==='tips') renderTips();
     if(b.dataset.tab==='record') renderRecords();
     if(b.dataset.tab==='share') updateQR();
   };
@@ -1969,6 +1978,28 @@ document.querySelectorAll('#segRecord button').forEach(function(b){
 function fmtTime(t){ var d=new Date(t); function p(n){return (n<10?'0':'')+n;} return (d.getMonth()+1)+'/'+p(d.getDate())+' '+p(d.getHours())+':'+p(d.getMinutes()); }
 var KANA_LABEL={hira:'平假名',kata:'片假名',both:'混合'};
 var MODE_LABEL={sound:'聽音寫字',roma:'看拼音寫字',see:'看字寫字'};
+function renderTips(){
+  var hg=$('tipsHira'), kg=$('tipsKata'); if(!hg||!kg) return;
+  hg.innerHTML=''; kg.innerHTML='';
+  ALL.forEach(function(x){
+    var mn=MNEMO[x.h]||{z:'',m:''}, o=ORIGIN[x.h]||['','',''];
+    var dh=document.createElement('div'); dh.className='lcard';
+    dh.innerHTML='<div class="lk">'+x.h+'</div><div class="lr">'+x.r+'</div>'+
+      '<button class="chip lspeak" data-speak="'+x.h+'" style="margin-top:6px">🔊 發音</button>'+
+      '<div class="ldesc" style="color:var(--good);margin-top:6px">💡 '+mn.m+(mn.z?'（注音 '+mn.z+'）':'')+'</div>';
+    hg.appendChild(dh);
+    var dk=document.createElement('div'); dk.className='lcard';
+    dk.innerHTML='<div class="lk">'+x.k+'</div><div class="lr">'+x.r+'</div>'+
+      '<button class="chip lspeak" data-speak="'+x.k+'" style="margin-top:6px">🔊 發音</button>'+
+      (o[1]?'<div class="ldesc" style="margin-top:6px">源自「'+o[1]+'」</div>':'');
+    kg.appendChild(dk);
+  });
+}
+['tipsHira','tipsKata'].forEach(function(id){
+  var el=$(id); if(el) el.addEventListener('click', function(e){
+    var b=e.target.closest && e.target.closest('[data-speak]'); if(b) speak(b.getAttribute('data-speak'));
+  });
+});
 function renderRecords(){
   if(!DATA) return;
   var qs=DATA.quizzes||[];
